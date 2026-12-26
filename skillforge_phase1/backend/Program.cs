@@ -22,8 +22,15 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+var defaultConnectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(defaultConnectionString))
+{
+    throw new InvalidOperationException(
+        "Database connection is not configured. Set ConnectionStrings__DefaultConnection before starting the API.");
+}
+
 builder.Services.AddDbContext<SkillForgeDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=skillforge.db")
+    options.UseNpgsql(defaultConnectionString)
         .ConfigureWarnings(warnings => warnings.Ignore(
             Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning))
 );
@@ -55,9 +62,14 @@ builder.Services.AddScoped<IRecruiterCandidateMatchingService>(sp => sp.GetRequi
 builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
 
 // ===== AUTHENTICATION MIDDLEWARE SCHEMAS =====
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "your-secret-key-must-be-at-least-32-characters-long-here!!!!";
+var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "SkillForge";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "SkillForgeUsers";
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key must contain at least 32 characters. Configure Jwt__Key or Jwt:Key using an environment variable or user secret.");
+}
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -81,7 +93,14 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.WithOrigins(
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:5174",
+                "http://127.0.0.1:5174",
+                "http://localhost:4200",
+                "http://localhost:3000",
+                "http://localhost:10000")
               .AllowAnyMethod()
               .AllowAnyHeader();
     });
@@ -124,18 +143,18 @@ using (var scope = app.Services.CreateScope())
     var services = scope.ServiceProvider;
     var db = services.GetRequiredService<SkillForgeDbContext>();
     var logger = services.GetRequiredService<ILogger<Program>>();
-    
+
     try
     {
         // Apply pending migrations instead of EnsureCreated so schema changes reach the existing db file.
         db.Database.Migrate();
         logger.LogInformation("✅ Database initialized successfully");
-        
+
         // Seed candidates with rich data
         var seedService = services.GetRequiredService<CandidateSeedDataService>();
         seedService.SeedCandidatesAsync().Wait();
         logger.LogInformation("✅ Candidate seed data completed");
-        
+
         // Seed company career pages
         var companySeedService = services.GetRequiredService<CompanyCareerSeedDataService>();
         companySeedService.SeedCompanyCareersAsync().Wait();
@@ -143,7 +162,8 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "❌ [STARTUP] Initialization lifecycle critical failure encountered");
+        logger.LogCritical(ex, "Database initialization failed. The API cannot start without a working database.");
+        throw;
     }
 }
 

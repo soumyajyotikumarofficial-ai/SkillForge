@@ -80,7 +80,8 @@ public class AuthService
 
     private string GenerateJwtToken(User user)
     {
-        var key = _config["Jwt:Key"] ?? "your-secret-key-at-least-32-characters-long!";
+        var key = _config["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
         var issuer = _config["Jwt:Issuer"] ?? "SkillForge";
         var audience = _config["Jwt:Audience"] ?? "SkillForgeUsers";
 

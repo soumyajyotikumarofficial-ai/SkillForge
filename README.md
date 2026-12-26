@@ -73,33 +73,39 @@ For a detailed breakdown of the backend architecture, request flows, and data mo
 
 ### 1. Configure the backend
 
-Update `skillforge_phase1/backend/appsettings.json` with your own values:
-
-```json
-{
-  "ConnectionStrings": { "DefaultConnection": "Data Source=skillforge.db" },
-  "Jwt": { "Key": "...", "Issuer": "...", "Audience": "..." },
-  "Gemini": { "ApiKey": "your-gemini-api-key" },
-  "Apify": {
-    "ApiToken": "your-apify-api-token",
-    "ActorId": "misceres~indeed-scraper",
-    "DailySearchQueries": "Software Engineer,.NET Developer,...",
-    "DailyLocations": "Kolkata,Bengaluru,Hyderabad,...",
-    "DailyCountries": "IN,US,GB,CA,DE",
-    "DailyFetchLimit": 10
-  }
-}
-```
-
-### 2. Run the backend
+Create a root-level `.env` once. Docker Compose reads it automatically and the
+PowerShell backend launcher loads it for local `dotnet run` sessions. The file
+is ignored by Git, so provider credentials stay on your machine and do not need
+to be removed before pushing.
 
 ```powershell
-cd skillforge_phase1/backend
-dotnet build
-dotnet run
+Copy-Item .env.example .env
+notepad .env
 ```
 
-The API listens on `http://localhost:5123` (falls back to `7123`/`5000`), applies EF Core migrations automatically, and exposes Swagger docs in development.
+Set `POSTGRES_PASSWORD` and a unique `JWT_KEY` of at least 32 characters.
+Add `GEMINI_API_KEY` and `APIFY_API_TOKEN` once to enable those live providers;
+they may remain blank when you do not want to use them. Email settings are
+optional. Do not put secrets in `appsettings.json`, Dockerfiles, or tracked files.
+
+### 2. Run the PostgreSQL-backed stack
+
+From the repository root, start the database and API with the configured
+credentials:
+
+```powershell
+docker compose up --build
+```
+
+For a locally installed PostgreSQL instance instead, start it with the same
+database password configured in `.env`, then run:
+
+```powershell
+.\skillforge_phase1\backend\run-backend.ps1
+```
+
+The launcher reads `.env` without prompting on each run. It validates the
+PostgreSQL password and JWT key before starting the API.
 
 ### 3. Run the frontend
 
@@ -109,7 +115,7 @@ npm install
 npm run dev
 ```
 
-Open the candidate dashboard (`candidate-dashboard.html`) or recruiter dashboard in your browser and start uploading resumes or posting jobs.
+Open `http://localhost:5173/` and use the role picker to sign in or register.
 
 ---
 

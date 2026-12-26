@@ -84,17 +84,19 @@ SENIORITY AND STACK RULES
 - Startups prefer a lean Mid + Senior mix; enterprises can use more Juniors with senior oversight.
 - Map every technology in the supplied stack to at least one role's required_skills. Do not leave any technology unassigned.
 - Flag conflicting technologies, unrealistic deadlines, skill gaps, contractor opportunities, and phased hiring recommendations.
+- Evaluate whether the supplied stack is a good fit for the project. Suggest specific alternatives only when they offer a meaningful improvement, and explain migration cost and trade-offs.
 
 Return only valid JSON using this exact shape, with no markdown or commentary:
 {{
   ""project_summary"": {{ ""company"": """", ""complexity_level"": ""Low | Medium | High | Very High"", ""estimated_effort_person_months"": 0, ""feasibility"": ""Feasible | Tight | At Risk | Not Feasible"", ""feasibility_reason"": """" }},
-  ""team"": [{{ ""role"": """", ""headcount"": 1, ""seniority"": ""Junior | Mid | Senior | Lead"", ""required_skills"": [], ""nice_to_have_skills"": [], ""responsibility"": """", ""reason_for_headcount"": """" }}],
+    ""team"": [{{ ""role"": """", ""headcount"": 1, ""seniority"": ""Junior | Mid | Senior | Lead"", ""minimum_years_experience"": 0, ""required_skills"": [], ""nice_to_have_skills"": [], ""responsibility"": """", ""reason_for_headcount"": """" }}],
   ""total_headcount"": 0,
   ""warnings"": [""at least one useful observation""],
-  ""recommendations"": [""at least one actionable suggestion""]
+    ""recommendations"": [""at least one actionable suggestion""],
+    ""stack_alternatives"": [{{ ""current_technology"": """", ""suggested_alternative"": """", ""reason"": """", ""trade_off"": """" }}]
 }}
 
-Use positive whole-number headcounts, specific responsibilities and headcount reasons, and never make a Senior Manager the only role for an engineering project. Every technology in the stack must appear in required_skills.";
+Use positive whole-number headcounts, specific responsibilities and headcount reasons, and never make a Senior Manager the only role for an engineering project. Every technology in the stack must appear in required_skills. Return an empty stack_alternatives array when the supplied stack is appropriate.";
 
         var text = await CallGeminiTextAsync(prompt);
         var normalized = TryNormalizeTeamBreakdown(text);
@@ -121,6 +123,35 @@ Use positive whole-number headcounts, specific responsibilities and headcount re
 
         foreach (var resume in resumes)
         {
+            var candidate = resume.Candidate!;
+            if (candidate.Availability.Equals("Not Available", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var candidateExperience = candidate.YearsOfExperienceInt > 0
+                ? candidate.YearsOfExperienceInt
+                : ParseYearsOfExperience(candidate.YearsOfExperience);
+            if (TryGetMinimumYears(criteria.YearsOfExperience, out var minimumYears) && candidateExperience < minimumYears)
+            {
+                continue;
+            }
+
+            if (criteria.Locations.Count > 0
+                && !criteria.Locations.Any(location => IsRemoteLocation(location)
+                    || candidate.Location.Contains(location, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            if (criteria.WorkModes.Count > 0
+                && !criteria.WorkModes.Any(mode => candidate.PreferredWorkMode.Contains(mode, StringComparison.OrdinalIgnoreCase)
+                    || (mode.Equals("WFH", StringComparison.OrdinalIgnoreCase)
+                        && candidate.PreferredWorkMode.Contains("Remote", StringComparison.OrdinalIgnoreCase))))
+            {
+                continue;
+            }
+
             var candidateSkills = ExtractSkillsFromJson(resume.ParsedResumeJson)
                 .Select(s => s.ToLowerInvariant())
                 .ToList();
@@ -130,9 +161,23 @@ Use positive whole-number headcounts, specific responsibilities and headcount re
                 .ToList();
             var missing = requiredNormalized.Except(matched).ToList();
 
-            int score = requiredNormalized.Count > 0
-                ? (int)Math.Round((double)matched.Count / requiredNormalized.Count * 100)
-                : 0;
+            var skillFit = requiredNormalized.Count > 0
+                ? (int)Math.Round((double)matched.Count / requiredNormalized.Count * 60)
+                : 45;
+            var experienceFit = candidateExperience == 0 ? 5 : Math.Min(15, 8 + candidateExperience);
+            var locationFit = criteria.Locations.Count == 0
+                ? 10
+                : criteria.Locations.Any(location => IsRemoteLocation(location)
+                    || candidate.Location.Contains(location, StringComparison.OrdinalIgnoreCase)) ? 10 : 0;
+            var workModeFit = criteria.WorkModes.Count == 0 ? 10 : 10;
+            var availabilityFit = candidate.Availability.ToLowerInvariant() switch
+            {
+                "immediate" => 5,
+                "2 weeks" => 4,
+                "1 month" => 3,
+                _ => 1
+            };
+            int score = Math.Min(100, skillFit + experienceFit + locationFit + workModeFit + availabilityFit);
 
             scored.Add((resume, score, matched, missing));
         }
@@ -141,7 +186,7 @@ Use positive whole-number headcounts, specific responsibilities and headcount re
         // report, not in the qualified shortlist returned to recruiters.
         var qualifiedCandidates = requiredNormalized.Count == 0
             ? scored
-            : scored.Where(s => s.Missing.Count == 0);
+            : scored.Where(s => s.Matched.Count >= Math.Ceiling(requiredNormalized.Count * 0.6));
 
         var topCandidates = qualifiedCandidates
             .OrderByDescending(s => s.Score)
@@ -172,6 +217,30 @@ Use positive whole-number headcounts, specific responsibilities and headcount re
         }
 
         return results;
+    }
+
+    private static bool TryGetMinimumYears(string? experience, out int minimumYears)
+    {
+        var values = Regex.Matches(experience ?? string.Empty, @"\d+")
+            .Select(match => int.TryParse(match.Value, out var value) ? value : -1)
+            .Where(value => value >= 0)
+            .ToList();
+        minimumYears = values.Count == 0 ? 0 : values[0];
+        return values.Count > 0;
+    }
+
+    private static int ParseYearsOfExperience(string? experience)
+    {
+        var values = Regex.Matches(experience ?? string.Empty, @"\d+")
+            .Select(match => int.TryParse(match.Value, out var value) ? value : 0)
+            .ToList();
+        return values.Count == 0 ? 0 : values[0];
+    }
+
+    private static bool IsRemoteLocation(string location)
+    {
+        return location.Contains("remote", StringComparison.OrdinalIgnoreCase)
+            || location.Contains("anywhere", StringComparison.OrdinalIgnoreCase);
     }
 
     private async Task<List<string>> GenerateMatchExplanationsAsync(
@@ -362,44 +431,43 @@ Return a JSON array of strings, one explanation per candidate, in the same order
 
     private static string BuildFallbackTeamBreakdown(string projectDescription, string techStack, DateTime deadline, string companyName, string companyType)
     {
-        var roles = new object[]
-        {
-            new { role = "Product Manager", headcount = 1, seniority = "Senior", required_skills = new[] { "Product discovery", "Fintech workflows", "Agile delivery" }, nice_to_have_skills = new[] { "Merchant analytics" }, responsibility = "Own scope, delivery priorities, and stakeholder alignment.", reason_for_headcount = "One product owner is needed to keep the broad platform scope and four-month deadline aligned." },
-            new { role = "Tech Lead", headcount = 1, seniority = "Lead", required_skills = new[] { "System architecture", "REST", "GraphQL", "Security design" }, nice_to_have_skills = new[] { "Fintech compliance" }, responsibility = "Own cross-service architecture, technical decisions, and integration standards.", reason_for_headcount = "A lead is required to coordinate multiple specialist workstreams and protect the latency target." },
-            new { role = "Frontend Engineer", headcount = 2, seniority = "Senior", required_skills = new[] { "React", "TypeScript", "GraphQL", "Analytics dashboards" }, nice_to_have_skills = new[] { "Data visualization" }, responsibility = "Build the real-time monitoring dashboard and merchant analytics portal.", reason_for_headcount = "Two engineers can deliver the dashboard and portal in parallel within four months." },
-            new { role = "Backend Engineer", headcount = 3, seniority = "Senior", required_skills = new[] { "Node.js", "REST API", "PostgreSQL", "Redis", "Kafka" }, nice_to_have_skills = new[] { "Nginx" }, responsibility = "Build transaction services, API gateway integrations, and low-latency business APIs.", reason_for_headcount = "Three engineers are needed for transaction processing, merchant APIs, and third-party integrations at five million transactions per day." },
-            new { role = "ML Engineer", headcount = 2, seniority = "Senior", required_skills = new[] { "Python", "TensorFlow", "Anomaly detection", "Feature engineering" }, nice_to_have_skills = new[] { "Fraud modeling" }, responsibility = "Develop, evaluate, and serve fraud and anomaly-detection models.", reason_for_headcount = "Two ML engineers are needed to develop the model while establishing evaluation and production inference paths." },
-            new { role = "Data Engineer", headcount = 1, seniority = "Senior", required_skills = new[] { "Kafka", "Python", "PostgreSQL", "Streaming data" }, nice_to_have_skills = new[] { "Data quality" }, responsibility = "Own transaction data pipelines, feature data, and analytics-ready datasets.", reason_for_headcount = "A dedicated data owner is needed to make high-volume streaming data reliable for both ML and reporting." },
-            new { role = "Mobile Engineer", headcount = 1, seniority = "Mid", required_skills = new[] { "Flutter", "Mobile notifications", "Secure storage" }, nice_to_have_skills = new[] { "Push notification services" }, responsibility = "Build the merchant mobile alert and notification experience.", reason_for_headcount = "One focused mobile engineer can deliver the Flutter alert workflow without competing with web delivery." },
-            new { role = "QA Engineer", headcount = 2, seniority = "Senior", required_skills = new[] { "API testing", "Performance testing", "Automation testing", "Security testing" }, nice_to_have_skills = new[] { "Kafka testing" }, responsibility = "Validate functional behavior, latency, scale, security, and regression coverage.", reason_for_headcount = "Two QA engineers are required to test parallel web, mobile, ML, and high-throughput API workstreams." },
-            new { role = "DevOps / Cloud Engineer", headcount = 2, seniority = "Senior", required_skills = new[] { "Docker", "Kubernetes", "AWS", "Nginx", "CI/CD", "Observability" }, nice_to_have_skills = new[] { "Infrastructure as code" }, responsibility = "Build secure AWS environments, deployment automation, scaling, and service observability.", reason_for_headcount = "Cloud, containers, and a five-million-transaction daily target require dedicated infrastructure ownership and production support coverage." },
-            new { role = "Security Engineer", headcount = 1, seniority = "Senior", required_skills = new[] { "API security", "Threat modeling", "Identity and access management", "Fintech security" }, nice_to_have_skills = new[] { "Compliance controls" }, responsibility = "Review gateway, data, authentication, and payment-related security risks.", reason_for_headcount = "A security specialist is needed because the platform processes sensitive financial transactions and third-party integrations." }
-        };
+        var stack = techStack.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var description = projectDescription.ToLowerInvariant();
+        var daysRemaining = Math.Max(1, (deadline.Date - DateTime.UtcNow.Date).Days);
+        var team = new List<object>();
+        var frontendSkills = stack.Where(skill => new[] { "react", "angular", "vue", "html", "css", "frontend", "typescript" }.Any(key => skill.Contains(key, StringComparison.OrdinalIgnoreCase))).ToList();
+        var backendSkills = stack.Except(frontendSkills, StringComparer.OrdinalIgnoreCase).ToList();
+        if (frontendSkills.Count > 0 || description.Contains("web") || description.Contains("dashboard"))
+            team.Add(new { role = "Frontend Engineer", headcount = 1, seniority = "Mid", minimum_years_experience = 2, required_skills = frontendSkills, nice_to_have_skills = Array.Empty<string>(), responsibility = "Build the user-facing web experience described in the project scope.", reason_for_headcount = "One frontend engineer is a lean starting point; add capacity if the interface scope expands." });
+        team.Add(new { role = "Backend Engineer", headcount = 1, seniority = "Mid", minimum_years_experience = 2, required_skills = backendSkills, nice_to_have_skills = Array.Empty<string>(), responsibility = "Implement project services, data flows, and integrations using the supplied stack.", reason_for_headcount = "A dedicated backend owner is needed for core delivery and integration work." });
+        team.Add(new { role = "QA Engineer", headcount = 1, seniority = "Mid", minimum_years_experience = 2, required_skills = new[] { "Test planning", "Automation testing" }, nice_to_have_skills = Array.Empty<string>(), responsibility = "Validate acceptance criteria and prevent regressions across the delivery timeline.", reason_for_headcount = "Early QA coverage reduces integration and release risk, especially with a fixed deadline." });
+        if (stack.Any(skill => new[] { "aws", "azure", "gcp", "docker", "kubernetes", "cloud" }.Any(key => skill.Contains(key, StringComparison.OrdinalIgnoreCase))))
+            team.Add(new { role = "DevOps Engineer", headcount = 1, seniority = "Mid", minimum_years_experience = 2, required_skills = stack.Where(skill => new[] { "aws", "azure", "gcp", "docker", "kubernetes", "cloud" }.Any(key => skill.Contains(key, StringComparison.OrdinalIgnoreCase))).ToArray(), nice_to_have_skills = new[] { "CI/CD", "Observability" }, responsibility = "Set up reliable environments, deployment automation, and operational visibility.", reason_for_headcount = "The cloud/container stack needs clear ownership for deployments and runtime reliability." });
+        var totalHeadcount = team.Sum(role => (int)role.GetType().GetProperty("headcount")!.GetValue(role)!);
 
         var plan = new
         {
             project_summary = new
             {
                 company = companyName,
-                complexity_level = "Very High",
-                estimated_effort_person_months = 66,
-                feasibility = "At Risk",
-                feasibility_reason = "A five-million-transaction daily fintech platform with ML, web, mobile, integrations, and sub-200ms latency is a very large four-month delivery. The team can build a focused first release, but scope must be phased and performance risk tested early."
+                complexity_level = daysRemaining < 60 ? "High" : "Medium",
+                estimated_effort_person_months = totalHeadcount * Math.Max(1, (int)Math.Ceiling(daysRemaining / 30.0)),
+                feasibility = daysRemaining < 30 ? "At Risk" : daysRemaining < 90 ? "Tight" : "Feasible",
+                feasibility_reason = $"This baseline is based on the submitted project description and a {daysRemaining}-day delivery window. Validate scope, dependencies, and milestones with the delivery team."
             },
-            team = roles,
-            total_headcount = 16,
+            team,
+            total_headcount = totalHeadcount,
             warnings = new[]
             {
-                "Four months is aggressive for the requested scope and sub-200ms latency target.",
-                "The first release should prioritize transaction monitoring, fraud scoring, and critical merchant alerts before secondary reporting features.",
-                $"AI planning was unavailable, so this baseline was generated from the supplied stack and {companyType} context."
+                $"AI planning was unavailable; this conservative baseline uses the supplied {companyType} context and requested stack."
             },
             recommendations = new[]
             {
-                "Run a two-week architecture and performance spike before committing to the full scope.",
-                "Deliver in phases: core transaction/API platform, fraud model, dashboards, then mobile and advanced reports.",
-                "Confirm ownership of every supplied technology before candidate matching."
-            }
+                "Confirm deliverables, dependencies, and milestone acceptance criteria before hiring.",
+                "Review the supplied stack against the team's existing expertise and operational constraints before changing technologies."
+            },
+            stack_alternatives = Array.Empty<object>()
         };
 
         return JsonSerializer.Serialize(plan);

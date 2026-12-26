@@ -6,12 +6,14 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using SkillForge.Data;
 using SkillForge.DTOs;
 using SkillForge.Models;
+using SkillForge.Services;
 
 namespace SkillForge.Controllers;
 
@@ -50,29 +52,51 @@ public class RecruiterAuthController : ControllerBase
             return BadRequest(new { error = "Password must be at least 6 characters long." });
         }
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+        var normalizedEmail = AccountValidationService.NormalizeEmail(request.Email).ToLowerInvariant();
+        var username = AccountValidationService.NormalizeUsername(request.FullName);
 
-        if (_dbContext.Recruiters.Any(r => r.Email.ToLower() == normalizedEmail))
+        if (AccountValidationService.IsEmailTaken(_dbContext, normalizedEmail))
         {
-            return Conflict(new { error = "A recruiter account with this email already exists." });
+            return Conflict(new { error = "An account with this email already exists." });
+        }
+
+        if (AccountValidationService.IsUsernameTaken(_dbContext, username))
+        {
+            return Conflict(new { error = "This username is already taken." });
         }
 
         var recruiter = new Recruiter
         {
             FullName = request.FullName.Trim(),
             Email = normalizedEmail,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             CompanyName = request.CompanyName.Trim(),
             Designation = request.Designation?.Trim() ?? "",
             PhoneNumber = request.PhoneNumber?.Trim() ?? "",
             CreatedAt = DateTime.UtcNow
         };
 
-        _dbContext.Recruiters.Add(recruiter);
-        await _dbContext.SaveChangesAsync();
+        var credential = new AccountCredential
+        {
+            Username = username,
+            Email = normalizedEmail,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+            Role = "Recruiter",
+            CreatedAt = DateTime.UtcNow,
+            RecruiterProfile = recruiter
+        };
+
+        _dbContext.AccountCredentials.Add(credential);
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { error = "An account with this email or username already exists." });
+        }
 
         _logger.LogInformation("Registered new recruiter {Email} for company {Company}", normalizedEmail, recruiter.CompanyName);
-        return Ok(new { success = true, recruiterId = recruiter.Id });
+        return Ok(new { success = true, recruiterId = recruiter.Id, credentialId = credential.Id, username = credential.Username, role = credential.Role });
     }
 
     [HttpPost("login")]
@@ -84,28 +108,40 @@ public class RecruiterAuthController : ControllerBase
             return BadRequest(new { error = "Email and password are required." });
         }
 
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var recruiter = _dbContext.Recruiters.FirstOrDefault(r => r.Email.ToLower() == normalizedEmail);
+        var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
+        var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
+            (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
+            && c.Role == "Recruiter");
 
-        if (recruiter == null || !BCrypt.Net.BCrypt.Verify(request.Password, recruiter.PasswordHash))
+        if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
         {
             return Unauthorized(new { error = "Invalid email or password." });
         }
 
-        var token = GenerateJwtToken(recruiter);
+        var recruiter = _dbContext.Recruiters.FirstOrDefault(r => r.CredentialId == credential.Id);
+
+        if (recruiter == null)
+        {
+            return Unauthorized(new { error = "Recruiter profile not found. Please sign up again." });
+        }
+
+        var token = GenerateJwtToken(recruiter, credential);
         return Ok(new
         {
             success = true,
             token,
             recruiterId = recruiter.Id,
             fullName = recruiter.FullName,
+            username = credential.Username,
+            role = credential.Role,
             companyName = recruiter.CompanyName
         });
     }
 
-    private string GenerateJwtToken(Recruiter recruiter)
+    private string GenerateJwtToken(Recruiter recruiter, AccountCredential? credential = null)
     {
-        var jwtKey = _configuration["Jwt:Key"] ?? "your-secret-key-must-be-at-least-32-characters-long-here!!!!";
+        var jwtKey = _configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
         var jwtIssuer = _configuration["Jwt:Issuer"] ?? "SkillForge";
         var jwtAudience = _configuration["Jwt:Audience"] ?? "SkillForgeUsers";
 
@@ -114,11 +150,13 @@ public class RecruiterAuthController : ControllerBase
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, recruiter.Id.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, (credential?.Id ?? recruiter.CredentialId ?? 0).ToString()),
             new Claim(ClaimTypes.Name, recruiter.FullName),
             new Claim(ClaimTypes.Email, recruiter.Email),
             new Claim(ClaimTypes.Role, "Recruiter"),
-            new Claim("companyName", recruiter.CompanyName)
+            new Claim("companyName", recruiter.CompanyName),
+            new Claim("credentialId", (credential?.Id ?? recruiter.CredentialId ?? 0).ToString()),
+            new Claim("recruiterId", recruiter.Id.ToString())
         };
 
         var token = new JwtSecurityToken(

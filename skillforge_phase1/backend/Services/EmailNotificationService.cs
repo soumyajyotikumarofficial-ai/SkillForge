@@ -14,6 +14,13 @@ public class ShortlistEmailModel
     public string RoleTitle { get; set; } = "";
     public string CompanyName { get; set; } = "";
     public string? CompanyLogoUrl { get; set; }
+    public string? ProjectDescription { get; set; }
+    public DateTime? ProjectDeadline { get; set; }
+    public string? TechStack { get; set; }
+    public string? WorkModes { get; set; }
+    public string? Locations { get; set; }
+    public string? Compensation { get; set; }
+    public string? RecruiterName { get; set; }
 }
 
 /// <summary>Sends the branded "you've been shortlisted" email once a recruiter selects a candidate.</summary>
@@ -92,30 +99,42 @@ public class EmailNotificationService : IEmailNotificationService
 
     private static string BuildHtmlBody(ShortlistEmailModel model)
     {
+        var company = WebUtility.HtmlEncode(model.CompanyName);
+        var role = WebUtility.HtmlEncode(model.RoleTitle);
+        var candidateName = WebUtility.HtmlEncode(model.CandidateName);
         var logoHtml = string.IsNullOrWhiteSpace(model.CompanyLogoUrl)
-            ? ""
-            : $"<img src=\"{model.CompanyLogoUrl}\" alt=\"{model.CompanyName} logo\" style=\"max-height:56px;margin-bottom:16px;\" />";
+    ? ""
+                : $"<img src=\"{WebUtility.HtmlEncode(model.CompanyLogoUrl)}\" alt=\"{company} logo\" style=\"max-height:56px;margin-bottom:16px;\" />";
+        var projectSection = string.IsNullOrWhiteSpace(model.ProjectDescription) ? "" : $"<p><strong>Project:</strong> {WebUtility.HtmlEncode(model.ProjectDescription)}</p>";
+        var timelineSection = model.ProjectDeadline.HasValue ? $"<p><strong>Target timeline:</strong> Delivery by {model.ProjectDeadline:MMMM d, yyyy}</p>" : "";
+        var stackSection = string.IsNullOrWhiteSpace(model.TechStack) ? "" : $"<p><strong>Technology stack:</strong> {WebUtility.HtmlEncode(model.TechStack)}</p>";
+        var locationSection = string.IsNullOrWhiteSpace(model.Locations) ? "" : $"<p><strong>Location:</strong> {WebUtility.HtmlEncode(model.Locations)}</p>";
+        var modeSection = string.IsNullOrWhiteSpace(model.WorkModes) ? "" : $"<p><strong>Work mode:</strong> {WebUtility.HtmlEncode(model.WorkModes)}</p>";
+        var compensationSection = string.IsNullOrWhiteSpace(model.Compensation) ? "" : $"<p><strong>Compensation:</strong> {WebUtility.HtmlEncode(model.Compensation)}</p>";
+        var recruiter = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(model.RecruiterName) ? "The hiring team" : model.RecruiterName);
 
         return $@"
 <div style=""font-family:Segoe UI, Arial, sans-serif; max-width:600px; margin:0 auto; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;"">
   <div style=""background:#0f172a; padding:24px; text-align:center;"">
     {logoHtml}
-    <h1 style=""color:#ffffff; font-size:20px; margin:0;"">{model.CompanyName}</h1>
+        <h1 style=""color:#ffffff; font-size:20px; margin:0;"">{company}</h1>
   </div>
   <div style=""padding:32px; color:#1f2937;"">
-    <p style=""font-size:16px;"">Dear {model.CandidateName},</p>
+        <p style=""font-size:16px;"">Dear {candidateName},</p>
     <p style=""font-size:16px; line-height:1.6;"">
-      Congratulations! Your profile has been shortlisted for the position of
-      <strong>{model.RoleTitle}</strong> at <strong>{model.CompanyName}</strong>.
-      Our recruiting team was impressed by your background and would like to move forward with your application.
+            We would like to invite you to discuss a project-based opportunity for the role of
+            <strong>{role}</strong> with <strong>{company}</strong>. Your experience appears relevant to the work described below.
     </p>
+        <div style=""background:#f8fafc; padding:16px 20px; border:1px solid #e5e7eb; border-radius:6px; line-height:1.6;"">
+            {projectSection}{timelineSection}{stackSection}{locationSection}{modeSection}{compensationSection}
+        </div>
     <p style=""font-size:16px; line-height:1.6;"">
-      A member of the {model.CompanyName} hiring team will reach out to you shortly with next steps.
+            Please reply to this message if you are interested and available. The hiring team will share the next steps and answer any questions about the engagement.
     </p>
-    <p style=""font-size:16px; margin-top:32px;"">Best regards,<br/>The {model.CompanyName} Hiring Team</p>
+        <p style=""font-size:16px; margin-top:32px;"">Best regards,<br/>{recruiter}<br/>{company} Hiring Team</p>
   </div>
   <div style=""background:#f8fafc; padding:16px; text-align:center; font-size:12px; color:#94a3b8;"">
-    Sent via SkillForge on behalf of {model.CompanyName}
+        Sent via SkillForge on behalf of {company}
   </div>
 </div>";
     }

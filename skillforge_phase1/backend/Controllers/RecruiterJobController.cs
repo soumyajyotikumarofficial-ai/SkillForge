@@ -44,7 +44,7 @@ public class RecruiterJobController : ControllerBase
 
     private int? GetRecruiterId()
     {
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var claim = User.FindFirstValue("recruiterId");
         return int.TryParse(claim, out var id) ? id : null;
     }
 

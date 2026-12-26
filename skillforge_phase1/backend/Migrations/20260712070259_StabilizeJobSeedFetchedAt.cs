@@ -16,35 +16,35 @@ namespace SkillForge.API.Migrations
                 keyColumn: "JobId",
                 keyValue: 1,
                 column: "FetchedAtUtc",
-                value: new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc));
+                value: "2024-01-01T00:00:00Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 2,
                 column: "FetchedAtUtc",
-                value: new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc));
+                value: "2024-01-01T00:00:00Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 3,
                 column: "FetchedAtUtc",
-                value: new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc));
+                value: "2024-01-01T00:00:00Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 4,
                 column: "FetchedAtUtc",
-                value: new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc));
+                value: "2024-01-01T00:00:00Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 5,
                 column: "FetchedAtUtc",
-                value: new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc));
+                value: "2024-01-01T00:00:00Z");
         }
 
         /// <inheritdoc />
@@ -55,35 +55,35 @@ namespace SkillForge.API.Migrations
                 keyColumn: "JobId",
                 keyValue: 1,
                 column: "FetchedAtUtc",
-                value: new DateTime(2026, 7, 12, 7, 1, 41, 806, DateTimeKind.Utc).AddTicks(5187));
+                value: "2026-07-12T07:01:41.8065187Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 2,
                 column: "FetchedAtUtc",
-                value: new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(923));
+                value: "2026-07-12T07:01:41.8070923Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 3,
                 column: "FetchedAtUtc",
-                value: new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(998));
+                value: "2026-07-12T07:01:41.8070998Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 4,
                 column: "FetchedAtUtc",
-                value: new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(1061));
+                value: "2026-07-12T07:01:41.8071061Z");
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 5,
                 column: "FetchedAtUtc",
-                value: new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(1122));
+                value: "2026-07-12T07:01:41.8071122Z");
         }
     }
 }

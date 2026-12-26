@@ -88,7 +88,7 @@ public class ApifyJobService
             };
 
             var json = JsonSerializer.Serialize(inputPayload);
-            _logger.LogInformation("🌐 [APIFY] Dispatching actor run '{Actor}' to: {Url}", actorId, requestUrl);
+            _logger.LogInformation("🌐 [APIFY] Dispatching actor run '{Actor}' for query '{Query}'", actorId, searchQuery);
 
             var response = await client.PostAsync(requestUrl, new StringContent(json, Encoding.UTF8, "application/json"));
             var responseText = await response.Content.ReadAsStringAsync();

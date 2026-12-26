@@ -110,7 +110,7 @@ public class JobController : ControllerBase
         try
         {
             var jobs = await _dbContext.Jobs
-                .Select(j => new 
+                .Select(j => new
                 {
                     j.JobId,
                     j.Title,
@@ -125,7 +125,7 @@ public class JobController : ControllerBase
                     j.Country,
                     j.Benefits,
                     j.CreatedAt,
-                    RequiredSkills = j.RequiredSkills.Select(s => new 
+                    RequiredSkills = j.RequiredSkills.Select(s => new
                     {
                         s.Id,
                         s.SkillName,
@@ -152,7 +152,7 @@ public class JobController : ControllerBase
         {
             var job = await _dbContext.Jobs
                 .Where(j => j.JobId == id)
-                .Select(j => new 
+                .Select(j => new
                 {
                     j.JobId,
                     j.Title,
@@ -167,7 +167,7 @@ public class JobController : ControllerBase
                     j.Country,
                     j.Benefits,
                     j.CreatedAt,
-                    RequiredSkills = j.RequiredSkills.Select(s => new 
+                    RequiredSkills = j.RequiredSkills.Select(s => new
                     {
                         s.Id,
                         s.SkillName,
@@ -308,35 +308,35 @@ public class JobController : ControllerBase
             // ✅ FIX: Return clean data
             var matches = await _dbContext.JobMatches
                 .Where(m => m.JobId == jobId)
-                .Select(m => new
-                {
-                    m.MatchId,
-                    m.JobId,
-                    m.CandidateId,
-                    m.MatchScore,
-                    m.MatchedSkills,
-                    m.MissingSkills,
-                    m.CreatedAt,
-                    Candidate = new
-                    {
-                        m.Candidate!.CandidateId,
-                        m.Candidate.Name,
-                        m.Candidate.Email,
-                        m.Candidate.Phone,
-                        m.Candidate.Location,
-                        m.Candidate.ResumeScore,
-                        Skills = m.Candidate.Skills.Select(s => new
-                        {
-                            s.Id,
-                            s.SkillName,
-                            s.Proficiency
-                        }).ToList()
-                    }
-                })
+                .Include(m => m.Candidate)
+                .AsNoTracking()
                 .OrderByDescending(m => m.MatchScore)
                 .ToListAsync();
 
-            return Ok(matches);
+            var response = matches.Select(m => new
+            {
+                m.MatchId,
+                m.JobId,
+                m.CandidateId,
+                m.MatchScore,
+                m.MatchedSkills,
+                m.MissingSkills,
+                m.CreatedAt,
+                Candidate = new
+                {
+                    m.Candidate!.CandidateId,
+                    m.Candidate.Name,
+                    m.Candidate.Email,
+                    m.Candidate.Phone,
+                    m.Candidate.Location,
+                    m.Candidate.ResumeScore,
+                    Skills = m.Candidate.GetSkillsAsList()
+                        .Select((skill, index) => new { Id = index, SkillName = skill, Proficiency = 3 })
+                        .ToList()
+                }
+            }).ToList();
+
+            return Ok(response);
         }
         catch (Exception ex)
         {
@@ -351,11 +351,17 @@ public class JobController : ControllerBase
     {
         try
         {
-            var skillsCount = await _dbContext.CandidateSkills
-                .GroupBy(s => s.SkillName)
-                .Select(g => new { skill = g.Key, count = g.Count() })
-                .OrderByDescending(x => x.count)
+            var candidates = await _dbContext.Candidates
+                .AsNoTracking()
+                .Select(candidate => candidate.SkillsList)
                 .ToListAsync();
+
+            var skillsCount = candidates
+                .SelectMany(skills => ParseProfileSkills(skills))
+                .GroupBy(skill => skill, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new { skill = group.Key, count = group.Count() })
+                .OrderByDescending(x => x.count)
+                .ToList();
 
             return Ok(skillsCount);
         }
@@ -372,22 +378,28 @@ public class JobController : ControllerBase
     {
         try
         {
-            var allSkills = await _dbContext.CandidateSkills
+            var candidates = await _dbContext.Candidates
                 .AsNoTracking()
-                .GroupBy(s => s.SkillName)
-                .Select(g => new 
-                { 
-                    technology = g.Key, 
-                    totalCandidates = g.Count(),
-                    averageScore = g.Select(s => s.Candidate!.ResumeScore).Average()
-                })
-                .OrderByDescending(x => x.totalCandidates)
+                .Select(candidate => new { candidate.SkillsList, candidate.ResumeScore })
                 .ToListAsync();
 
-            return Ok(new 
-            { 
-                totalTechnologies = allSkills.Count, 
-                technologies = allSkills 
+            var allSkills = candidates
+                .SelectMany(candidate => ParseProfileSkills(candidate.SkillsList)
+                    .Select(skill => new { Skill = skill, candidate.ResumeScore }))
+                .GroupBy(item => item.Skill, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new
+                {
+                    technology = group.Key,
+                    totalCandidates = group.Count(),
+                    averageScore = group.Average(item => item.ResumeScore)
+                })
+                .OrderByDescending(item => item.totalCandidates)
+                .ToList();
+
+            return Ok(new
+            {
+                totalTechnologies = allSkills.Count,
+                technologies = allSkills
             });
         }
         catch (Exception ex)
@@ -395,6 +407,14 @@ public class JobController : ControllerBase
             _logger.LogError(ex, "Error analyzing technologies");
             return StatusCode(500, new { error = ex.Message });
         }
+    }
+
+    private static IEnumerable<string> ParseProfileSkills(string? skillsList)
+    {
+        return string.IsNullOrWhiteSpace(skillsList)
+            ? Enumerable.Empty<string>()
+            : skillsList.Split(new[] { ',', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
     [HttpDelete("{id}")]
@@ -443,7 +463,7 @@ public class JobController : ControllerBase
             if (request.RequiredSkills != null && request.RequiredSkills.Count > 0)
             {
                 _dbContext.JobSkills.RemoveRange(job.RequiredSkills);
-                
+
                 foreach (var skill in request.RequiredSkills)
                 {
                     _dbContext.JobSkills.Add(new JobSkill

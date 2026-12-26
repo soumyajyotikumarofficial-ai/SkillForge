@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillForge - Candidate Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skillforge-favicon.svg">
     <style>
         :root {
             --primary: #4f46e5;
@@ -18,119 +20,833 @@
             --danger: #ef4444;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg-main); color: var(--text-dark); -webkit-font-smoothing: antialiased; }
-        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-main);
+            color: var(--text-dark);
+            -webkit-font-smoothing: antialiased;
+        }
+
         /* Navbar styling */
-        .navbar { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; padding: 16px 40px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 20px rgba(79, 70, 229, 0.15); }
-        .navbar h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
-        .user-profile { display: flex; align-items: center; gap: 20px; }
-        .logout-btn { background: rgba(255, 255, 255, 0.15); color: white; border: 1px solid rgba(255,255,255,0.3); padding: 8px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; }
-        .logout-btn:hover { background: white; color: var(--primary); border-color: white; }
-        
+        .navbar {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 16px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(79, 70, 229, 0.15);
+        }
+
+        .navbar h1 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logout-btn {
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .logout-btn:hover {
+            background: white;
+            color: var(--primary);
+            border-color: white;
+        }
+
         /* Layout structures */
-        .dashboard-container { max-width: 1300px; margin: 40px auto; padding: 0 24px; }
-        .welcome-card { background: var(--bg-card); padding: 28px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 32px; }
-        .welcome-card h2 { font-size: 26px; font-weight: 700; color: var(--text-dark); margin-bottom: 6px; }
-        .welcome-card p { color: var(--text-muted); font-size: 15px; }
-        
-        .content-grid { display: grid; grid-template-columns: 1.1fr 1.9fr; gap: 32px; align-items: start; }
-        .panel { background: var(--bg-card); padding: 32px; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
-        .panel h3 { font-size: 18px; font-weight: 700; color: var(--text-dark); margin-bottom: 20px; border-left: 4px solid var(--primary); padding-left: 10px; }
-        
+        .dashboard-container {
+            max-width: 1300px;
+            margin: 40px auto;
+            padding: 0 24px;
+        }
+
+        .welcome-card {
+            background: var(--bg-card);
+            padding: 28px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+            margin-bottom: 32px;
+        }
+
+        .welcome-card h2 {
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 6px;
+        }
+
+        .welcome-card p {
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 1.9fr;
+            gap: 32px;
+            align-items: start;
+        }
+
+        .panel {
+            background: var(--bg-card);
+            padding: 32px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+
+        .panel h3 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 20px;
+            border-left: 4px solid var(--primary);
+            padding-left: 10px;
+        }
+
         /* Drag and Drop Zone */
-        .upload-container { border: 2px dashed #cbd5e1; padding: 50px 20px; border-radius: 12px; text-align: center; background: #fdfdfd; cursor: pointer; transition: all 0.2s ease; margin-bottom: 24px; }
-        .upload-container:hover, .upload-container.dragover { border-color: var(--primary); background: #f5f3ff; }
-        .upload-container input[type="file"] { display: none; }
-        .upload-icon { font-size: 44px; margin-bottom: 12px; }
-        .file-info { margin-top: 14px; font-size: 14px; color: var(--primary); font-weight: 600; }
-        
-        .action-btn { background: var(--primary); color: white; border: none; padding: 14px 28px; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; transition: background-color 0.2s; display: flex; justify-content: center; align-items: center; gap: 10px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2); }
-        .action-btn:hover { background: var(--primary-hover); }
-        .action-btn:disabled { background: #cbd5e1; box-shadow: none; cursor: not-allowed; }
-        
+        .upload-container {
+            border: 2px dashed #cbd5e1;
+            padding: 50px 20px;
+            border-radius: 12px;
+            text-align: center;
+            background: #fdfdfd;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 24px;
+        }
+
+        .upload-container:hover,
+        .upload-container.dragover {
+            border-color: var(--primary);
+            background: #f5f3ff;
+        }
+
+        .upload-container input[type="file"] {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 44px;
+            margin-bottom: 12px;
+        }
+
+        .file-info {
+            margin-top: 14px;
+            font-size: 14px;
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: background-color 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.2);
+        }
+
+        .action-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .action-btn:disabled {
+            background: #cbd5e1;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
         /* Result Grid Sections */
-        .results-wrapper { display: flex; flex-direction: column; gap: 24px; display: none; }
-        .results-wrapper.show { display: flex; }
-        
+        .results-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            display: none;
+        }
+
+        .results-wrapper.show {
+            display: flex;
+        }
+
         /* Summary Row: Score Box + Personal Box */
-        .summary-header-row { display: grid; grid-template-columns: 150px 1fr; gap: 20px; align-items: center; }
-        
+        .summary-header-row {
+            display: grid;
+            grid-template-columns: 150px 1fr;
+            gap: 20px;
+            align-items: center;
+        }
+
         /* Filled Progress Score Counter Display */
-        .score-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
-        
+        .score-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            height: 160px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
         /* Conic Gradient Wrapper for Accurate Radial Filling */
-        .score-progress-ring { width: 110px; height: 110px; border-radius: 50%; background: conic-gradient(var(--success) 0%, #e2e8f0 0%); display: flex; justify-content: center; align-items: center; transition: background 0.4s ease; }
-        .score-circle-inner { width: 94px; height: 94px; border-radius: 50%; background: white; display: flex; flex-direction: column; justify-content: center; align-items: center; }
-        
-        .score-num { font-size: 32px; font-weight: 800; color: var(--text-dark); line-height: 1; }
-        .score-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; }
-        
+        .score-progress-ring {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: conic-gradient(var(--success) 0%, #e2e8f0 0%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background 0.4s ease;
+        }
+
+        .score-circle-inner {
+            width: 94px;
+            height: 94px;
+            border-radius: 50%;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .score-num {
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--text-dark);
+            line-height: 1;
+        }
+
+        .score-label {
+            font-size: 10px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+
         /* Personal Details Section Card */
-        .details-card { background: var(--accent); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; height: 160px; display: flex; flex-direction: column; justify-content: center; }
-        .details-card h4 { font-size: 18px; font-weight: 700; color: var(--text-dark); margin-bottom: 8px; }
-        .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; font-size: 13px; }
-        .detail-item { color: var(--text-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .detail-item strong { color: var(--text-muted); font-weight: 500; }
+        .details-card {
+            background: var(--accent);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px 24px;
+            height: 160px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .details-card h4 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 8px;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px 16px;
+            font-size: 13px;
+        }
+
+        .detail-item {
+            color: var(--text-dark);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .detail-item strong {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
 
         /* Modern Structured info blocks */
-        .info-section { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
-        .section-header { font-size: 13px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-        .summary-text { font-size: 14.5px; line-height: 1.6; color: #334155; }
-        
+        .info-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+        }
+
+        .section-header {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 6px;
+        }
+
+        .summary-text {
+            font-size: 14.5px;
+            line-height: 1.6;
+            color: #334155;
+        }
+
         /* Dynamic Badge Container */
-        .skills-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-        .skill-badge { background: #eef2ff; color: var(--primary); padding: 6px 14px; border-radius: 9999px; font-size: 13px; font-weight: 600; border: 1px solid #e0e7ff; transition: all 0.2s; }
-        .skill-badge:hover { transform: translateY(-1px); background: #e0e7ff; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1); }
+        .skills-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .skill-badge {
+            background: #eef2ff;
+            color: var(--primary);
+            padding: 6px 14px;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid #e0e7ff;
+            transition: all 0.2s;
+        }
+
+        .skill-badge:hover {
+            transform: translateY(-1px);
+            background: #e0e7ff;
+            box-shadow: 0 2px 4px rgba(79, 70, 229, 0.1);
+        }
 
         /* Job Cards Styles */
-        .jobs-list { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
-        .job-card { border: 1px solid var(--border); background: #fff; padding: 20px; border-radius: 12px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.02); transition: transform 0.2s, box-shadow 0.2s; }
-        .job-card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.05); }
-        .job-header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
-        .job-title-block h4 { font-size: 16px; font-weight: 700; color: var(--text-dark); }
-        .job-title-block p { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
-        .job-match-badge { padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 700; text-align: center; }
-        .match-high { background: #d1fae5; color: #065f46; }
-        .match-mid { background: #fef3c7; color: #92400e; }
-        .match-low { background: #f1f5f9; color: #475569; }
-        .job-meta-details { display: flex; gap: 16px; font-size: 12px; color: var(--text-muted); border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); padding: 8px 0; }
-        .job-skills-tracking { font-size: 13px; line-height: 1.5; }
-        .skills-line { margin-top: 4px; }
-        .txt-success { color: #059669; font-weight: 600; }
-        .txt-danger { color: #dc2626; font-weight: 600; }
+        .jobs-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-top: 12px;
+        }
 
-        .spinner { width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 0.8s linear infinite; display: none; }
-        .spinner.show { display: inline-block; }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        .job-card {
+            border: 1px solid var(--border);
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .job-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .job-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            gap: 12px;
+        }
+
+        .job-title-block h4 {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-dark);
+        }
+
+        .job-title-block p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .job-match-badge {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .match-high {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .match-mid {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .match-low {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .job-meta-details {
+            display: flex;
+            gap: 16px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-top: 1px dashed var(--border);
+            border-bottom: 1px dashed var(--border);
+            padding: 8px 0;
+        }
+
+        .job-skills-tracking {
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .skills-line {
+            margin-top: 4px;
+        }
+
+        .txt-success {
+            color: #059669;
+            font-weight: 600;
+        }
+
+        .txt-danger {
+            color: #dc2626;
+            font-weight: 600;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        .spinner.show {
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
 
         /* Job Hunt Preferences Form */
-        .pref-group { margin-bottom: 14px; }
-        .pref-group label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
-        .pref-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background: #fff; color: var(--text-dark); }
-        .pref-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
-        .pref-locations-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .pref-group {
+            margin-bottom: 14px;
+        }
+
+        .pref-group label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .pref-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+            color: var(--text-dark);
+        }
+
+        .pref-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .pref-locations-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
 
         /* Resume management list */
-        .resume-item { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #fff; }
-        .resume-item.active { border-color: var(--success); background: #f0fdf4; }
-        .resume-item-name { font-size: 13.5px; font-weight: 600; color: var(--text-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
-        .resume-item-meta { font-size: 11.5px; color: var(--text-muted); }
-        .resume-active-badge { background: var(--success); color: white; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; text-transform: uppercase; }
-        .resume-actions { display: flex; gap: 6px; }
-        .resume-actions button { border: 1px solid var(--border); background: var(--accent); color: var(--text-dark); font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
-        .resume-actions button:hover { background: #e0e7ff; }
-        .resume-actions button.delete-btn:hover { background: #fee2e2; color: var(--danger); }
+        .resume-item {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+        }
 
-        
-        @media(max-width: 960px) { .content-grid { grid-template-columns: 1fr; } .summary-header-row { grid-template-columns: 1fr; } .score-card, .details-card { height: auto; padding: 20px; } }
+        .resume-item.active {
+            border-color: var(--success);
+            background: #f0fdf4;
+        }
+
+        .resume-item-name {
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-dark);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 160px;
+        }
+
+        .resume-item-meta {
+            font-size: 11.5px;
+            color: var(--text-muted);
+        }
+
+        .resume-active-badge {
+            background: var(--success);
+            color: white;
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+        }
+
+        .resume-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .resume-actions button {
+            border: 1px solid var(--border);
+            background: var(--accent);
+            color: var(--text-dark);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .resume-actions button:hover {
+            background: #e0e7ff;
+        }
+
+        .resume-actions button.delete-btn:hover {
+            background: #fee2e2;
+            color: var(--danger);
+        }
+
+
+        @media(max-width: 960px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-header-row {
+                grid-template-columns: 1fr;
+            }
+
+            .score-card,
+            .details-card {
+                height: auto;
+                padding: 20px;
+            }
+        }
+
+        :root {
+            --primary: #171923;
+            --primary-hover: #30323c;
+            --bg-main: #f4f5f8;
+            --bg-card: #ffffff;
+            --text-dark: #171923;
+            --text-muted: #697080;
+            --border: #e1e4eb;
+            --success: #20232c;
+            --accent: #f1f2f5;
+            --danger: #555b68;
+        }
+
+        body {
+            font-family: Inter, "Segoe UI", sans-serif;
+            background: var(--bg-main);
+            color: var(--text-dark);
+        }
+
+        .navbar {
+            background: #fff;
+            color: var(--text-dark);
+            padding: 14px max(24px, calc((100vw - 1180px) / 2));
+            box-shadow: none;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .navbar h1 {
+            font-size: 21px;
+            letter-spacing: 0;
+        }
+
+        .logout-btn {
+            background: #fff;
+            color: var(--text-dark);
+            border: 1px solid #cfd3dc;
+            border-radius: 7px;
+        }
+
+        .logout-btn:hover {
+            background: var(--text-dark);
+            color: #fff;
+            border-color: var(--text-dark);
+        }
+
+        .dashboard-container {
+            max-width: 1260px;
+            margin: 32px auto;
+        }
+
+        .welcome-card,
+        .panel,
+        .info-section,
+        .score-card,
+        .job-card {
+            border-radius: 10px;
+            box-shadow: none;
+        }
+
+        .welcome-card {
+            padding: 26px 28px;
+        }
+
+        .welcome-card h2 {
+            font-size: 30px;
+            letter-spacing: 0;
+        }
+
+        .panel {
+            padding: 26px;
+        }
+
+        .panel h3 {
+            border-left: 0;
+            border-bottom: 1px solid var(--border);
+            padding: 0 0 12px;
+        }
+
+        .upload-container {
+            border-color: #cfd3dc;
+            border-radius: 9px;
+            background: #fafbfc;
+        }
+
+        .upload-container:hover,
+        .upload-container.dragover {
+            border-color: #171923;
+            background: #f1f2f5;
+        }
+
+        .file-info {
+            color: var(--text-dark);
+        }
+
+        .action-btn {
+            background: var(--primary);
+            border-radius: 7px;
+            box-shadow: none;
+        }
+
+        .action-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .score-progress-ring {
+            background: conic-gradient(var(--success) 0%, #e2e4e9 0%);
+        }
+
+        .details-card {
+            background: #f7f8fa;
+            border-radius: 10px;
+        }
+
+        .skill-badge {
+            background: #f1f2f5;
+            color: #282b34;
+            border-color: #e1e4eb;
+            border-radius: 5px;
+        }
+
+        .skill-badge:hover {
+            transform: none;
+            background: #e8e9ed;
+            box-shadow: none;
+        }
+
+        .job-card {
+            transition: border-color 0.2s;
+        }
+
+        .job-card:hover {
+            transform: none;
+            border-color: #b9bec9;
+            box-shadow: none;
+        }
+
+        .job-match-badge,
+        .match-high,
+        .match-mid,
+        .match-low {
+            background: #f0f1f4;
+            color: #252832;
+            border-radius: 5px;
+        }
+
+        .txt-success,
+        .txt-danger {
+            color: #30333c;
+        }
+
+        .pref-input {
+            border-radius: 7px;
+        }
+
+        .pref-input:focus {
+            border-color: #171923;
+            box-shadow: 0 0 0 3px rgba(23, 25, 35, 0.08);
+        }
+
+        .resume-item,
+        .resume-item.active {
+            border-radius: 7px;
+            border-color: var(--border);
+            background: #fff;
+        }
+
+        .resume-active-badge {
+            background: #171923;
+            border-radius: 4px;
+        }
+
+        .resume-actions button {
+            border-radius: 5px;
+        }
+
+        .live-search { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 24px; }
+        .live-search-header { display: flex; justify-content: space-between; align-items: end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+        .live-search-header h3 { margin: 0 0 5px; padding: 0; border: 0; font-size: 19px; }
+        .live-search-header p { color: var(--text-muted); font-size: 13px; line-height: 1.5; }
+        .live-search-form { display: grid; grid-template-columns: minmax(180px, 1.3fr) minmax(150px, 1fr) auto; gap: 10px; align-items: center; }
+        .live-search-form input { min-width: 0; height: 44px; padding: 0 13px; border: 1px solid var(--border); border-radius: 7px; font: inherit; color: var(--text-dark); }
+        .live-search-form input:focus { outline: 2px solid #d8dbe2; border-color: #777d89; }
+        .live-search-button { height: 44px; min-width: 126px; padding: 0 18px; background: var(--primary); color: #fff; border-radius: 7px; font-weight: 650; cursor: pointer; }
+        .live-search-button:hover { background: var(--primary-hover); }
+        .live-search-button:disabled { opacity: .58; cursor: wait; }
+        .search-status { min-height: 22px; margin: 11px 0 8px; color: var(--text-muted); font-size: 13px; }
+        .search-status.error { color: #8a3030; }
+        .search-tabs { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: #f5f6f8; margin: 7px 0 15px; }
+        .search-tab { min-height: 34px; padding: 0 13px; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+        .search-tab[aria-selected="true"] { background: #fff; color: var(--text-dark); box-shadow: 0 1px 3px rgba(20, 24, 32, .12); }
+        .live-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+        .live-result-card, .career-result-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff; transition: border-color .18s ease, transform .18s ease; }
+        .live-result-card:hover, .career-result-card:hover { transform: translateY(-2px); border-color: #aeb4bf; }
+        .live-result-card h4, .career-result-card h4 { margin: 0 0 5px; font-size: 15px; line-height: 1.35; }
+        .live-result-company, .career-result-meta { color: var(--text-muted); font-size: 12px; }
+        .live-result-meta { display: flex; flex-wrap: wrap; gap: 7px 12px; margin-top: 10px; color: var(--text-muted); font-size: 12px; }
+        .live-result-description { margin-top: 10px; color: #454b57; font-size: 13px; line-height: 1.5; }
+        .live-result-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--border); }
+        .source-label { color: var(--text-muted); font-size: 11px; }
+        .live-apply-link, .career-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 12px; border: 1px solid #242731; border-radius: 5px; color: #fff; background: #242731; text-decoration: none; font-size: 12px; font-weight: 650; }
+        .live-apply-link:hover, .career-link:hover { background: #454a55; }
+        .live-apply-link.disabled { color: var(--text-muted); background: #f4f5f7; border-color: var(--border); pointer-events: none; }
+        .career-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+        .career-result-card { display: flex; flex-direction: column; min-height: 142px; }
+        .career-result-card .career-result-meta { margin-bottom: 14px; }
+        .career-link { align-self: flex-start; margin-top: auto; color: #242731; background: #fff; }
+        .career-link:hover { color: #fff; }
+        .career-note { color: var(--text-muted); font-size: 12px; margin-top: 8px; }
+        .live-empty { grid-column: 1 / -1; padding: 28px 18px; border: 1px dashed #cbd0d8; border-radius: 8px; color: var(--text-muted); text-align: center; font-size: 13px; }
+        .live-search-button .spinner { width: 15px; height: 15px; border-width: 2px; }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .welcome-card { animation: dashboard-arrive .38s ease-out both; }
+            .panel { animation: dashboard-arrive .45s ease-out both; }
+            @keyframes dashboard-arrive { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+        }
+
+        @media (max-width: 640px) {
+            .navbar {
+                padding: 14px 18px;
+            }
+
+            .dashboard-container {
+                margin: 20px auto;
+                padding: 0 14px;
+            }
+
+            .welcome-card,
+            .panel {
+                padding: 20px;
+            }
+
+            .welcome-card h2 {
+                font-size: 25px;
+            }
+
+            .pref-locations-row {
+                grid-template-columns: 1fr;
+            }
+
+            .resume-item {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+
+            .live-search-form, .live-results, .career-grid { grid-template-columns: 1fr; }
+            .live-search-button { width: 100%; }
+            .live-search-header { align-items: flex-start; }
+        }
     </style>
+    <link rel="stylesheet" href="./src/brand.css">
+    <script type="module" src="./src/theme.js"></script>
 </head>
+
 <body>
     <nav class="navbar">
-        <h1>🎯 SkillForge</h1>
+        <h1><img class="sf-logo" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"></h1>
         <div class="user-profile">
             <span id="navUsername">Candidate</span>
+            <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
             <button class="logout-btn" onclick="handleLogout()">Logout</button>
         </div>
     </nav>
@@ -144,14 +860,19 @@
         <div class="content-grid">
             <div class="panel">
                 <h3>My Resumes (max 2)</h3>
-                <div id="resumesList" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;"></div>
+                <div id="resumesList" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+                </div>
 
                 <div id="uploadSection">
-                    <div id="dropZone" class="upload-container" onclick="document.getElementById('resumeInput').click()">
+                    <div id="dropZone" class="upload-container"
+                        onclick="document.getElementById('resumeInput').click()">
                         <div class="upload-icon">📬</div>
-                        <p style="color: var(--text-dark); font-weight: 600; font-size: 15px;">Choose file or drag here</p>
-                        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Supports PDF, DOCX, TXT</p>
-                        <input type="file" id="resumeInput" accept=".pdf,.docx,.txt" onchange="handleFileSelection(this)">
+                        <p style="color: var(--text-dark); font-weight: 600; font-size: 15px;">Choose file or drag here
+                        </p>
+                        <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">Supports PDF, DOCX, TXT
+                        </p>
+                        <input type="file" id="resumeInput" accept=".pdf,.docx,.txt"
+                            onchange="handleFileSelection(this)">
                         <div id="fileInfo" class="file-info"></div>
                     </div>
 
@@ -161,7 +882,8 @@
                     </button>
                 </div>
 
-                <div id="maxResumesNotice" style="display: none; text-align: center; color: var(--text-muted); font-size: 13.5px; padding: 16px; background: var(--accent); border-radius: 10px;">
+                <div id="maxResumesNotice"
+                    style="display: none; text-align: center; color: var(--text-muted); font-size: 13.5px; padding: 16px; background: var(--accent); border-radius: 10px;">
                     You already have 2 saved resumes (the maximum). Delete one above before uploading a new one.
                 </div>
 
@@ -185,30 +907,34 @@
                 <div class="pref-group">
                     <label>Preferred Locations / States (up to 3)</label>
                     <div class="pref-locations-row">
-                        <input type="text" id="prefLocation1" class="pref-input" list="countryStatesList" placeholder="Location 1" autocomplete="off" onblur="handleJobPreferencesChange()">
-                        <input type="text" id="prefLocation2" class="pref-input" list="countryStatesList" placeholder="Location 2" autocomplete="off" onblur="handleJobPreferencesChange()">
-                        <input type="text" id="prefLocation3" class="pref-input" list="countryStatesList" placeholder="Location 3" autocomplete="off" onblur="handleJobPreferencesChange()">
+                        <input type="text" id="prefLocation1" class="pref-input" list="countryStatesList"
+                            placeholder="Location 1" autocomplete="off" onblur="handleJobPreferencesChange()">
+                        <input type="text" id="prefLocation2" class="pref-input" list="countryStatesList"
+                            placeholder="Location 2" autocomplete="off" onblur="handleJobPreferencesChange()">
+                        <input type="text" id="prefLocation3" class="pref-input" list="countryStatesList"
+                            placeholder="Location 3" autocomplete="off" onblur="handleJobPreferencesChange()">
                     </div>
                     <datalist id="countryStatesList"></datalist>
                 </div>
 
                 <div class="pref-group">
                     <label for="prefRoleAspiration">Target Role Aspiration (optional)</label>
-                    <input type="text" id="prefRoleAspiration" class="pref-input" placeholder="Leave blank to match on skills only" onblur="handleJobPreferencesChange()">
+                    <input type="text" id="prefRoleAspiration" class="pref-input"
+                        placeholder="Leave blank to match on skills only" onblur="handleJobPreferencesChange()">
                 </div>
             </div>
 
 
             <div class="panel" style="min-height: 500px;">
                 <h3>Analysis Dashboard</h3>
-                
+
                 <div id="placeholderView" style="text-align: center; color: var(--text-muted); padding-top: 120px;">
                     <span style="font-size: 48px; display: block; margin-bottom: 12px;">📊</span>
                     <p>No document data processed yet. Run analysis to display engine metrics logs.</p>
                 </div>
 
                 <div id="resultsWrapper" class="results-wrapper">
-                    
+
                     <div class="summary-header-row">
                         <div class="score-card">
                             <div id="scoreRing" class="score-progress-ring">
@@ -222,10 +948,14 @@
                         <div class="details-card">
                             <h4 id="candidateName">Candidate Identity</h4>
                             <div class="details-grid">
-                                <div class="detail-item"><strong>Email:</strong> <span id="candidateEmail">-</span></div>
-                                <div class="detail-item"><strong>Phone:</strong> <span id="candidatePhone">-</span></div>
-                                <div class="detail-item"><strong>Location:</strong> <span id="candidateLocation">-</span></div>
-                                <div class="detail-item"><strong>Education:</strong> <span id="candidateEducation">-</span></div>
+                                <div class="detail-item"><strong>Email:</strong> <span id="candidateEmail">-</span>
+                                </div>
+                                <div class="detail-item"><strong>Phone:</strong> <span id="candidatePhone">-</span>
+                                </div>
+                                <div class="detail-item"><strong>Location:</strong> <span
+                                        id="candidateLocation">-</span></div>
+                                <div class="detail-item"><strong>Education:</strong> <span
+                                        id="candidateEducation">-</span></div>
                             </div>
                         </div>
                     </div>
@@ -241,32 +971,67 @@
                     </div>
 
                     <div class="info-section">
-                        <div class="section-header">💼 Real-Time Targeted Job Matches</div>
+                        <div class="section-header job-matches-header">
+                            <span>💼 Real-Time Targeted Job Matches</span>
+                            <button type="button" id="savedJobsToggle" class="saved-jobs-toggle" aria-expanded="false" aria-controls="savedJobsPanel">
+                                Saved roles <span id="savedJobsCount">0</span>
+                            </button>
+                        </div>
+                        <div id="savedJobsPanel" class="saved-jobs-panel" hidden>
+                            <div id="savedJobsList" class="jobs-list"></div>
+                            <p id="savedJobsStatus" class="saved-jobs-status" role="status" aria-live="polite"></p>
+                        </div>
                         <div id="jobsContainer" class="jobs-list"></div>
                     </div>
                 </div>
+
+                <section class="live-search" aria-labelledby="liveSearchTitle">
+                    <div class="live-search-header">
+                        <div>
+                            <h3 id="liveSearchTitle">Explore live opportunities</h3>
+                            <p>Fresh Apify listings and direct company career sites, based on your search.</p>
+                        </div>
+                    </div>
+                    <form id="liveSearchForm" class="live-search-form">
+                        <input id="liveSearchKeyword" type="search" placeholder="Role or skill" aria-label="Role or skill" required>
+                        <input id="liveSearchLocation" type="search" placeholder="City or remote" aria-label="City or remote location">
+                        <button id="liveSearchButton" class="live-search-button" type="submit">
+                            <span class="button-label">Search jobs</span>
+                            <span id="liveSearchSpinner" class="spinner" aria-hidden="true"></span>
+                        </button>
+                    </form>
+                    <p id="liveSearchStatus" class="search-status" aria-live="polite">Search Apify live listings and browse company career pages.</p>
+                    <div class="search-tabs" role="tablist" aria-label="Opportunity source">
+                        <button class="search-tab" id="liveJobsTab" type="button" role="tab" aria-selected="true" aria-controls="liveJobsPanel">Live jobs <span id="liveJobsCount">0</span></button>
+                        <button class="search-tab" id="careersTab" type="button" role="tab" aria-selected="false" aria-controls="careersPanel">Company careers <span id="careersCount">0</span></button>
+                    </div>
+                    <div id="liveJobsPanel" role="tabpanel" aria-labelledby="liveJobsTab">
+                        <div id="liveJobsResults" class="live-results"><div class="live-empty">Search to see fresh job listings.</div></div>
+                    </div>
+                    <div id="careersPanel" role="tabpanel" aria-labelledby="careersTab" hidden>
+                        <div id="careerPagesResults" class="career-grid"><div class="live-empty">Search to browse company career sites.</div></div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
 
     <script>
-        const BACKEND_PORTS = ['5123', '7123', '5000'];
+        const BACKEND_PORTS = ['10000'];
+        const API_BASE_URL = 'http://localhost:10000';
         let selectedFile = null;
 
-        // Only retries the next port on a genuine fetch() connection failure (server unreachable).
-        // Any HTTP response (including 401/403/409/500) is returned as-is for the caller to handle.
         async function fetchWithFallback(path, options = {}) {
             let lastError = null;
             for (let i = 0; i < BACKEND_PORTS.length; i++) {
-                const protocol = BACKEND_PORTS[i] === '5123' ? 'https' : 'http';
-                const targetEndpoint = `${protocol}://localhost:${BACKEND_PORTS[i]}${path}`;
+                const targetEndpoint = `${API_BASE_URL}${path}`;
                 try {
                     return await fetch(targetEndpoint, options);
                 } catch (err) {
                     lastError = err;
                 }
             }
-            throw lastError || new Error('No active web service listening on configured system ports.');
+            throw lastError || new Error('The backend is not responding on http://localhost:10000.');
         }
 
         function authHeaders() {
@@ -288,74 +1053,192 @@
             try { return JSON.parse(text); } catch { return {}; }
         }
 
+        function initializeLiveJobSearch() {
+            document.getElementById('liveSearchForm').addEventListener('submit', searchLiveOpportunities);
+            document.getElementById('liveJobsTab').addEventListener('click', () => setLiveSearchTab('jobs'));
+            document.getElementById('careersTab').addEventListener('click', () => setLiveSearchTab('careers'));
+        }
+
+        function setLiveSearchTab(tab) {
+            const showJobs = tab === 'jobs';
+            document.getElementById('liveJobsTab').setAttribute('aria-selected', String(showJobs));
+            document.getElementById('careersTab').setAttribute('aria-selected', String(!showJobs));
+            document.getElementById('liveJobsPanel').hidden = !showJobs;
+            document.getElementById('careersPanel').hidden = showJobs;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[character]);
+        }
+
+        function safeExternalUrl(value) {
+            try {
+                const url = new URL(value);
+                return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+            } catch {
+                return '';
+            }
+        }
+
+        async function searchLiveOpportunities(event) {
+            event.preventDefault();
+            const keywordInput = document.getElementById('liveSearchKeyword');
+            const button = document.getElementById('liveSearchButton');
+            const spinner = document.getElementById('liveSearchSpinner');
+            const buttonLabel = button.querySelector('.button-label');
+            const status = document.getElementById('liveSearchStatus');
+            const keyword = keywordInput.value.trim();
+            if (!keyword) {
+                keywordInput.focus();
+                return;
+            }
+
+            const params = new URLSearchParams({
+                keyword,
+                location: document.getElementById('liveSearchLocation').value.trim() || 'Remote',
+                country: document.getElementById('prefCountry').value || 'IN',
+                pageSize: '25'
+            });
+            button.disabled = true;
+            spinner.classList.add('show');
+            buttonLabel.textContent = 'Searching';
+            status.className = 'search-status';
+            status.textContent = 'Searching live listings and loading official company career sites...';
+            document.getElementById('liveJobsResults').innerHTML = '<div class="search-loading"><span class="spinner show" aria-hidden="true"></span>Checking current listings...</div>';
+
+            try {
+                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`);
+                const data = await parseJsonSafe(response);
+                if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
+
+                renderLiveOpportunityResults(data);
+                const jobCount = data.totalScrapedJobs ?? data.TotalScrapedJobs ?? 0;
+                const careerCount = data.totalCareerPages ?? data.TotalCareerPages ?? 0;
+                status.textContent = `${jobCount} listing${jobCount === 1 ? '' : 's'} · ${careerCount} company career site${careerCount === 1 ? '' : 's'}`;
+                setLiveSearchTab(jobCount > 0 ? 'jobs' : 'careers');
+            } catch (error) {
+                status.className = 'search-status error';
+                status.textContent = error.message || 'Could not complete the live job search.';
+                document.getElementById('liveJobsResults').innerHTML = '<div class="live-empty">Live listings could not be loaded. Try again or browse company career sites.</div>';
+            } finally {
+                button.disabled = false;
+                spinner.classList.remove('show');
+                buttonLabel.textContent = 'Search jobs';
+            }
+        }
+
+        function renderLiveOpportunityResults(data) {
+            const jobs = data.scrapedJobs ?? data.ScrapedJobs ?? [];
+            const careers = data.careerPageCards ?? data.CareerPageCards ?? [];
+            document.getElementById('liveJobsCount').textContent = jobs.length;
+            document.getElementById('careersCount').textContent = careers.length;
+
+            document.getElementById('liveJobsResults').innerHTML = jobs.length ? jobs.map(job => {
+                const title = job.title ?? job.Title ?? 'Opportunity';
+                const company = job.companyName ?? job.CompanyName ?? 'Company';
+                const location = job.location ?? job.Location ?? 'Location not specified';
+                const source = job.source ?? job.Source ?? 'Job listing';
+                const description = job.description ?? job.Description ?? '';
+                const applyUrl = safeExternalUrl(job.applyUrl ?? job.ApplyUrl ?? '');
+                const applyAction = applyUrl
+                    ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">View role ↗</a>`
+                    : '<span class="live-apply-link disabled">No direct apply link</span>';
+                return `<article class="live-result-card">
+                    <h4>${escapeHtml(title)}</h4>
+                    <div class="live-result-company">${escapeHtml(company)}</div>
+                    <div class="live-result-meta"><span>${escapeHtml(location)}</span><span>${escapeHtml(job.workMode ?? job.WorkMode ?? '')}</span></div>
+                    ${description ? `<p class="live-result-description">${escapeHtml(description)}</p>` : ''}
+                    <div class="live-result-footer"><span class="source-label">${escapeHtml(source)}</span>${applyAction}</div>
+                </article>`;
+            }).join('') : '<div class="live-empty">No live listings matched. Try a broader role or location.</div>';
+
+            document.getElementById('careerPagesResults').innerHTML = careers.length ? careers.map(company => {
+                const name = company.companyName ?? company.CompanyName ?? 'Company';
+                const url = safeExternalUrl(company.careersUrl ?? company.CareersUrl ?? '');
+                const logo = safeExternalUrl(company.logoUrl ?? company.LogoUrl ?? '');
+                const initial = escapeHtml(name.trim().slice(0, 1).toUpperCase());
+                const careerAction = url
+                    ? `<a class="career-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Explore careers ↗</a>`
+                    : '<span class="career-note">Career link unavailable</span>';
+                return `<article class="career-result-card">
+                    <div class="career-mark">${logo ? `<img src="${escapeHtml(logo)}" alt="" loading="lazy" width="22" height="22" onerror="this.remove()">` : initial}</div>
+                    <h4>${escapeHtml(name)}</h4>
+                    <div class="career-result-meta">${escapeHtml(company.industry ?? company.Industry ?? '')} · ${escapeHtml(company.headquarters ?? company.Headquarters ?? '')}</div>
+                    ${careerAction}
+                </article>`;
+            }).join('') : '<div class="live-empty">No company career pages are registered yet.</div>';
+        }
+
         // ISO 3166-1 country codes + English short names (all recognized world countries).
         const COUNTRIES = [
-            ["AF","Afghanistan"],["AL","Albania"],["DZ","Algeria"],["AD","Andorra"],["AO","Angola"],
-            ["AG","Antigua and Barbuda"],["AR","Argentina"],["AM","Armenia"],["AU","Australia"],["AT","Austria"],
-            ["AZ","Azerbaijan"],["BS","Bahamas"],["BH","Bahrain"],["BD","Bangladesh"],["BB","Barbados"],
-            ["BY","Belarus"],["BE","Belgium"],["BZ","Belize"],["BJ","Benin"],["BT","Bhutan"],
-            ["BO","Bolivia"],["BA","Bosnia and Herzegovina"],["BW","Botswana"],["BR","Brazil"],["BN","Brunei"],
-            ["BG","Bulgaria"],["BF","Burkina Faso"],["BI","Burundi"],["CV","Cabo Verde"],["KH","Cambodia"],
-            ["CM","Cameroon"],["CA","Canada"],["CF","Central African Republic"],["TD","Chad"],["CL","Chile"],
-            ["CN","China"],["CO","Colombia"],["KM","Comoros"],["CG","Congo"],["CD","Congo (DRC)"],
-            ["CR","Costa Rica"],["CI","Côte d'Ivoire"],["HR","Croatia"],["CU","Cuba"],["CY","Cyprus"],
-            ["CZ","Czechia"],["DK","Denmark"],["DJ","Djibouti"],["DM","Dominica"],["DO","Dominican Republic"],
-            ["EC","Ecuador"],["EG","Egypt"],["SV","El Salvador"],["GQ","Equatorial Guinea"],["ER","Eritrea"],
-            ["EE","Estonia"],["SZ","Eswatini"],["ET","Ethiopia"],["FJ","Fiji"],["FI","Finland"],
-            ["FR","France"],["GA","Gabon"],["GM","Gambia"],["GE","Georgia"],["DE","Germany"],
-            ["GH","Ghana"],["GR","Greece"],["GD","Grenada"],["GT","Guatemala"],["GN","Guinea"],
-            ["GW","Guinea-Bissau"],["GY","Guyana"],["HT","Haiti"],["HN","Honduras"],["HU","Hungary"],
-            ["IS","Iceland"],["IN","India"],["ID","Indonesia"],["IR","Iran"],["IQ","Iraq"],
-            ["IE","Ireland"],["IL","Israel"],["IT","Italy"],["JM","Jamaica"],["JP","Japan"],
-            ["JO","Jordan"],["KZ","Kazakhstan"],["KE","Kenya"],["KI","Kiribati"],["XK","Kosovo"],
-            ["KW","Kuwait"],["KG","Kyrgyzstan"],["LA","Laos"],["LV","Latvia"],["LB","Lebanon"],
-            ["LS","Lesotho"],["LR","Liberia"],["LY","Libya"],["LI","Liechtenstein"],["LT","Lithuania"],
-            ["LU","Luxembourg"],["MG","Madagascar"],["MW","Malawi"],["MY","Malaysia"],["MV","Maldives"],
-            ["ML","Mali"],["MT","Malta"],["MH","Marshall Islands"],["MR","Mauritania"],["MU","Mauritius"],
-            ["MX","Mexico"],["FM","Micronesia"],["MD","Moldova"],["MC","Monaco"],["MN","Mongolia"],
-            ["ME","Montenegro"],["MA","Morocco"],["MZ","Mozambique"],["MM","Myanmar"],["NA","Namibia"],
-            ["NR","Nauru"],["NP","Nepal"],["NL","Netherlands"],["NZ","New Zealand"],["NI","Nicaragua"],
-            ["NE","Niger"],["NG","Nigeria"],["KP","North Korea"],["MK","North Macedonia"],["NO","Norway"],
-            ["OM","Oman"],["PK","Pakistan"],["PW","Palau"],["PS","Palestine"],["PA","Panama"],
-            ["PG","Papua New Guinea"],["PY","Paraguay"],["PE","Peru"],["PH","Philippines"],["PL","Poland"],
-            ["PT","Portugal"],["QA","Qatar"],["RO","Romania"],["RU","Russia"],["RW","Rwanda"],
-            ["KN","Saint Kitts and Nevis"],["LC","Saint Lucia"],["VC","Saint Vincent and the Grenadines"],["WS","Samoa"],["SM","San Marino"],
-            ["ST","Sao Tome and Principe"],["SA","Saudi Arabia"],["SN","Senegal"],["RS","Serbia"],["SC","Seychelles"],
-            ["SL","Sierra Leone"],["SG","Singapore"],["SK","Slovakia"],["SI","Slovenia"],["SB","Solomon Islands"],
-            ["SO","Somalia"],["ZA","South Africa"],["KR","South Korea"],["SS","South Sudan"],["ES","Spain"],
-            ["LK","Sri Lanka"],["SD","Sudan"],["SR","Suriname"],["SE","Sweden"],["CH","Switzerland"],
-            ["SY","Syria"],["TW","Taiwan"],["TJ","Tajikistan"],["TZ","Tanzania"],["TH","Thailand"],
-            ["TL","Timor-Leste"],["TG","Togo"],["TO","Tonga"],["TT","Trinidad and Tobago"],["TN","Tunisia"],
-            ["TR","Turkey"],["TM","Turkmenistan"],["TV","Tuvalu"],["UG","Uganda"],["UA","Ukraine"],
-            ["AE","United Arab Emirates"],["GB","United Kingdom"],["US","United States"],["UY","Uruguay"],["UZ","Uzbekistan"],
-            ["VU","Vanuatu"],["VA","Vatican City"],["VE","Venezuela"],["VN","Vietnam"],["YE","Yemen"],
-            ["ZM","Zambia"],["ZW","Zimbabwe"]
+            ["AF", "Afghanistan"], ["AL", "Albania"], ["DZ", "Algeria"], ["AD", "Andorra"], ["AO", "Angola"],
+            ["AG", "Antigua and Barbuda"], ["AR", "Argentina"], ["AM", "Armenia"], ["AU", "Australia"], ["AT", "Austria"],
+            ["AZ", "Azerbaijan"], ["BS", "Bahamas"], ["BH", "Bahrain"], ["BD", "Bangladesh"], ["BB", "Barbados"],
+            ["BY", "Belarus"], ["BE", "Belgium"], ["BZ", "Belize"], ["BJ", "Benin"], ["BT", "Bhutan"],
+            ["BO", "Bolivia"], ["BA", "Bosnia and Herzegovina"], ["BW", "Botswana"], ["BR", "Brazil"], ["BN", "Brunei"],
+            ["BG", "Bulgaria"], ["BF", "Burkina Faso"], ["BI", "Burundi"], ["CV", "Cabo Verde"], ["KH", "Cambodia"],
+            ["CM", "Cameroon"], ["CA", "Canada"], ["CF", "Central African Republic"], ["TD", "Chad"], ["CL", "Chile"],
+            ["CN", "China"], ["CO", "Colombia"], ["KM", "Comoros"], ["CG", "Congo"], ["CD", "Congo (DRC)"],
+            ["CR", "Costa Rica"], ["CI", "Côte d'Ivoire"], ["HR", "Croatia"], ["CU", "Cuba"], ["CY", "Cyprus"],
+            ["CZ", "Czechia"], ["DK", "Denmark"], ["DJ", "Djibouti"], ["DM", "Dominica"], ["DO", "Dominican Republic"],
+            ["EC", "Ecuador"], ["EG", "Egypt"], ["SV", "El Salvador"], ["GQ", "Equatorial Guinea"], ["ER", "Eritrea"],
+            ["EE", "Estonia"], ["SZ", "Eswatini"], ["ET", "Ethiopia"], ["FJ", "Fiji"], ["FI", "Finland"],
+            ["FR", "France"], ["GA", "Gabon"], ["GM", "Gambia"], ["GE", "Georgia"], ["DE", "Germany"],
+            ["GH", "Ghana"], ["GR", "Greece"], ["GD", "Grenada"], ["GT", "Guatemala"], ["GN", "Guinea"],
+            ["GW", "Guinea-Bissau"], ["GY", "Guyana"], ["HT", "Haiti"], ["HN", "Honduras"], ["HU", "Hungary"],
+            ["IS", "Iceland"], ["IN", "India"], ["ID", "Indonesia"], ["IR", "Iran"], ["IQ", "Iraq"],
+            ["IE", "Ireland"], ["IL", "Israel"], ["IT", "Italy"], ["JM", "Jamaica"], ["JP", "Japan"],
+            ["JO", "Jordan"], ["KZ", "Kazakhstan"], ["KE", "Kenya"], ["KI", "Kiribati"], ["XK", "Kosovo"],
+            ["KW", "Kuwait"], ["KG", "Kyrgyzstan"], ["LA", "Laos"], ["LV", "Latvia"], ["LB", "Lebanon"],
+            ["LS", "Lesotho"], ["LR", "Liberia"], ["LY", "Libya"], ["LI", "Liechtenstein"], ["LT", "Lithuania"],
+            ["LU", "Luxembourg"], ["MG", "Madagascar"], ["MW", "Malawi"], ["MY", "Malaysia"], ["MV", "Maldives"],
+            ["ML", "Mali"], ["MT", "Malta"], ["MH", "Marshall Islands"], ["MR", "Mauritania"], ["MU", "Mauritius"],
+            ["MX", "Mexico"], ["FM", "Micronesia"], ["MD", "Moldova"], ["MC", "Monaco"], ["MN", "Mongolia"],
+            ["ME", "Montenegro"], ["MA", "Morocco"], ["MZ", "Mozambique"], ["MM", "Myanmar"], ["NA", "Namibia"],
+            ["NR", "Nauru"], ["NP", "Nepal"], ["NL", "Netherlands"], ["NZ", "New Zealand"], ["NI", "Nicaragua"],
+            ["NE", "Niger"], ["NG", "Nigeria"], ["KP", "North Korea"], ["MK", "North Macedonia"], ["NO", "Norway"],
+            ["OM", "Oman"], ["PK", "Pakistan"], ["PW", "Palau"], ["PS", "Palestine"], ["PA", "Panama"],
+            ["PG", "Papua New Guinea"], ["PY", "Paraguay"], ["PE", "Peru"], ["PH", "Philippines"], ["PL", "Poland"],
+            ["PT", "Portugal"], ["QA", "Qatar"], ["RO", "Romania"], ["RU", "Russia"], ["RW", "Rwanda"],
+            ["KN", "Saint Kitts and Nevis"], ["LC", "Saint Lucia"], ["VC", "Saint Vincent and the Grenadines"], ["WS", "Samoa"], ["SM", "San Marino"],
+            ["ST", "Sao Tome and Principe"], ["SA", "Saudi Arabia"], ["SN", "Senegal"], ["RS", "Serbia"], ["SC", "Seychelles"],
+            ["SL", "Sierra Leone"], ["SG", "Singapore"], ["SK", "Slovakia"], ["SI", "Slovenia"], ["SB", "Solomon Islands"],
+            ["SO", "Somalia"], ["ZA", "South Africa"], ["KR", "South Korea"], ["SS", "South Sudan"], ["ES", "Spain"],
+            ["LK", "Sri Lanka"], ["SD", "Sudan"], ["SR", "Suriname"], ["SE", "Sweden"], ["CH", "Switzerland"],
+            ["SY", "Syria"], ["TW", "Taiwan"], ["TJ", "Tajikistan"], ["TZ", "Tanzania"], ["TH", "Thailand"],
+            ["TL", "Timor-Leste"], ["TG", "Togo"], ["TO", "Tonga"], ["TT", "Trinidad and Tobago"], ["TN", "Tunisia"],
+            ["TR", "Turkey"], ["TM", "Turkmenistan"], ["TV", "Tuvalu"], ["UG", "Uganda"], ["UA", "Ukraine"],
+            ["AE", "United Arab Emirates"], ["GB", "United Kingdom"], ["US", "United States"], ["UY", "Uruguay"], ["UZ", "Uzbekistan"],
+            ["VU", "Vanuatu"], ["VA", "Vatican City"], ["VE", "Venezuela"], ["VN", "Vietnam"], ["YE", "Yemen"],
+            ["ZM", "Zambia"], ["ZW", "Zimbabwe"]
         ];
 
         // States/provinces/regions keyed by country code. Entries are either "Name" strings or
         // [code, name] pairs (when a widely recognized short code exists). Countries without an
         // entry here simply leave the location fields as free-text inputs.
         const STATES_BY_COUNTRY = {
-            US: [["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],["CA","California"],["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],["FL","Florida"],["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],["IL","Illinois"],["IN","Indiana"],["IA","Iowa"],["KS","Kansas"],["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],["MD","Maryland"],["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],["NH","New Hampshire"],["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],["NC","North Carolina"],["ND","North Dakota"],["OH","Ohio"],["OK","Oklahoma"],["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],["SC","South Carolina"],["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],["WI","Wisconsin"],["WY","Wyoming"],["DC","District of Columbia"]],
-            CA: [["AB","Alberta"],["BC","British Columbia"],["MB","Manitoba"],["NB","New Brunswick"],["NL","Newfoundland and Labrador"],["NS","Nova Scotia"],["NT","Northwest Territories"],["NU","Nunavut"],["ON","Ontario"],["PE","Prince Edward Island"],["QC","Quebec"],["SK","Saskatchewan"],["YT","Yukon"]],
-            IN: ["Andhra Pradesh","Arunachal Pradesh","Assam","Bihar","Chhattisgarh","Goa","Gujarat","Haryana","Himachal Pradesh","Jharkhand","Karnataka","Kerala","Madhya Pradesh","Maharashtra","Manipur","Meghalaya","Mizoram","Nagaland","Odisha","Punjab","Rajasthan","Sikkim","Tamil Nadu","Telangana","Tripura","Uttar Pradesh","Uttarakhand","West Bengal","Andaman and Nicobar Islands","Chandigarh","Dadra and Nagar Haveli and Daman and Diu","Delhi","Jammu and Kashmir","Ladakh","Lakshadweep","Puducherry"],
-            AU: [["NSW","New South Wales"],["QLD","Queensland"],["SA","South Australia"],["TAS","Tasmania"],["VIC","Victoria"],["WA","Western Australia"],["ACT","Australian Capital Territory"],["NT","Northern Territory"]],
-            GB: ["England","Scotland","Wales","Northern Ireland"],
-            DE: ["Baden-Württemberg","Bavaria","Berlin","Brandenburg","Bremen","Hamburg","Hesse","Lower Saxony","Mecklenburg-Vorpommern","North Rhine-Westphalia","Rhineland-Palatinate","Saarland","Saxony","Saxony-Anhalt","Schleswig-Holstein","Thuringia"],
-            FR: ["Auvergne-Rhône-Alpes","Bourgogne-Franche-Comté","Brittany","Centre-Val de Loire","Corsica","Grand Est","Hauts-de-France","Île-de-France","Normandy","Nouvelle-Aquitaine","Occitanie","Pays de la Loire","Provence-Alpes-Côte d'Azur"],
-            BR: [["AC","Acre"],["AL","Alagoas"],["AP","Amapá"],["AM","Amazonas"],["BA","Bahia"],["CE","Ceará"],["DF","Distrito Federal"],["ES","Espírito Santo"],["GO","Goiás"],["MA","Maranhão"],["MT","Mato Grosso"],["MS","Mato Grosso do Sul"],["MG","Minas Gerais"],["PA","Pará"],["PB","Paraíba"],["PR","Paraná"],["PE","Pernambuco"],["PI","Piauí"],["RJ","Rio de Janeiro"],["RN","Rio Grande do Norte"],["RS","Rio Grande do Sul"],["RO","Rondônia"],["RR","Roraima"],["SC","Santa Catarina"],["SP","São Paulo"],["SE","Sergipe"],["TO","Tocantins"]],
-            MX: ["Aguascalientes","Baja California","Baja California Sur","Campeche","Chiapas","Chihuahua","Coahuila","Colima","Durango","Guanajuato","Guerrero","Hidalgo","Jalisco","México State","Mexico City","Michoacán","Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro","Quintana Roo","San Luis Potosí","Sinaloa","Sonora","Tabasco","Tamaulipas","Tlaxcala","Veracruz","Yucatán","Zacatecas"],
-            CN: ["Beijing","Shanghai","Tianjin","Chongqing","Guangdong","Jiangsu","Zhejiang","Shandong","Henan","Sichuan","Hubei","Hunan","Anhui","Hebei","Fujian","Shaanxi","Liaoning","Jiangxi","Yunnan","Guangxi","Shanxi","Heilongjiang","Guizhou","Gansu","Jilin","Xinjiang","Inner Mongolia","Hainan","Ningxia","Qinghai","Tibet","Hong Kong","Macau"],
-            NG: ["Abia","Adamawa","Akwa Ibom","Anambra","Bauchi","Bayelsa","Benue","Borno","Cross River","Delta","Ebonyi","Edo","Ekiti","Enugu","Gombe","Imo","Jigawa","Kaduna","Kano","Katsina","Kebbi","Kogi","Kwara","Lagos","Nasarawa","Niger","Ogun","Ondo","Osun","Oyo","Plateau","Rivers","Sokoto","Taraba","Yobe","Zamfara","Federal Capital Territory"],
-            ZA: ["Eastern Cape","Free State","Gauteng","KwaZulu-Natal","Limpopo","Mpumalanga","North West","Northern Cape","Western Cape"],
-            PK: ["Punjab","Sindh","Khyber Pakhtunkhwa","Balochistan","Gilgit-Baltistan","Azad Kashmir","Islamabad Capital Territory"],
-            PH: ["Ilocos Region","Cagayan Valley","Central Luzon","Calabarzon","Mimaropa","Bicol Region","Western Visayas","Central Visayas","Eastern Visayas","Zamboanga Peninsula","Northern Mindanao","Davao Region","Soccsksargen","Caraga","Bangsamoro","Cordillera Administrative Region","National Capital Region"],
-            IT: ["Abruzzo","Aosta Valley","Apulia","Basilicata","Calabria","Campania","Emilia-Romagna","Friuli-Venezia Giulia","Lazio","Liguria","Lombardy","Marche","Molise","Piedmont","Sardinia","Sicily","Trentino-Alto Adige","Tuscany","Umbria","Veneto"],
-            ES: ["Andalusia","Aragon","Asturias","Balearic Islands","Basque Country","Canary Islands","Cantabria","Castile and León","Castilla-La Mancha","Catalonia","Extremadura","Galicia","La Rioja","Madrid","Murcia","Navarre","Valencian Community","Ceuta","Melilla"],
-            JP: ["Hokkaido","Aomori","Iwate","Miyagi","Akita","Yamagata","Fukushima","Ibaraki","Tochigi","Gunma","Saitama","Chiba","Tokyo","Kanagawa","Niigata","Toyama","Ishikawa","Fukui","Yamanashi","Nagano","Gifu","Shizuoka","Aichi","Mie","Shiga","Kyoto","Osaka","Hyogo","Nara","Wakayama","Tottori","Shimane","Okayama","Hiroshima","Yamaguchi","Tokushima","Kagawa","Ehime","Kochi","Fukuoka","Saga","Nagasaki","Kumamoto","Oita","Miyazaki","Kagoshima","Okinawa"],
-            AE: ["Abu Dhabi","Ajman","Dubai","Fujairah","Ras Al Khaimah","Sharjah","Umm Al Quwain"],
-            NZ: ["Auckland","Bay of Plenty","Canterbury","Gisborne","Hawke's Bay","Manawatu-Whanganui","Marlborough","Nelson","Northland","Otago","Southland","Taranaki","Tasman","Waikato","Wellington","West Coast"],
-            IE: ["Carlow","Cavan","Clare","Cork","Donegal","Dublin","Galway","Kerry","Kildare","Kilkenny","Laois","Leitrim","Limerick","Longford","Louth","Mayo","Meath","Monaghan","Offaly","Roscommon","Sligo","Tipperary","Waterford","Westmeath","Wexford","Wicklow"]
+            US: [["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"], ["CT", "Connecticut"], ["DE", "Delaware"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"], ["ID", "Idaho"], ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"], ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"], ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"], ["MS", "Mississippi"], ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"], ["NV", "Nevada"], ["NH", "New Hampshire"], ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"], ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"], ["OK", "Oklahoma"], ["OR", "Oregon"], ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"], ["SD", "South Dakota"], ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"], ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"], ["WV", "West Virginia"], ["WI", "Wisconsin"], ["WY", "Wyoming"], ["DC", "District of Columbia"]],
+            CA: [["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"], ["NS", "Nova Scotia"], ["NT", "Northwest Territories"], ["NU", "Nunavut"], ["ON", "Ontario"], ["PE", "Prince Edward Island"], ["QC", "Quebec"], ["SK", "Saskatchewan"], ["YT", "Yukon"]],
+            IN: ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"],
+            AU: [["NSW", "New South Wales"], ["QLD", "Queensland"], ["SA", "South Australia"], ["TAS", "Tasmania"], ["VIC", "Victoria"], ["WA", "Western Australia"], ["ACT", "Australian Capital Territory"], ["NT", "Northern Territory"]],
+            GB: ["England", "Scotland", "Wales", "Northern Ireland"],
+            DE: ["Baden-Württemberg", "Bavaria", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hesse", "Lower Saxony", "Mecklenburg-Vorpommern", "North Rhine-Westphalia", "Rhineland-Palatinate", "Saarland", "Saxony", "Saxony-Anhalt", "Schleswig-Holstein", "Thuringia"],
+            FR: ["Auvergne-Rhône-Alpes", "Bourgogne-Franche-Comté", "Brittany", "Centre-Val de Loire", "Corsica", "Grand Est", "Hauts-de-France", "Île-de-France", "Normandy", "Nouvelle-Aquitaine", "Occitanie", "Pays de la Loire", "Provence-Alpes-Côte d'Azur"],
+            BR: [["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"], ["DF", "Distrito Federal"], ["ES", "Espírito Santo"], ["GO", "Goiás"], ["MA", "Maranhão"], ["MT", "Mato Grosso"], ["MS", "Mato Grosso do Sul"], ["MG", "Minas Gerais"], ["PA", "Pará"], ["PB", "Paraíba"], ["PR", "Paraná"], ["PE", "Pernambuco"], ["PI", "Piauí"], ["RJ", "Rio de Janeiro"], ["RN", "Rio Grande do Norte"], ["RS", "Rio Grande do Sul"], ["RO", "Rondônia"], ["RR", "Roraima"], ["SC", "Santa Catarina"], ["SP", "São Paulo"], ["SE", "Sergipe"], ["TO", "Tocantins"]],
+            MX: ["Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua", "Coahuila", "Colima", "Durango", "Guanajuato", "Guerrero", "Hidalgo", "Jalisco", "México State", "Mexico City", "Michoacán", "Morelos", "Nayarit", "Nuevo León", "Oaxaca", "Puebla", "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora", "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas"],
+            CN: ["Beijing", "Shanghai", "Tianjin", "Chongqing", "Guangdong", "Jiangsu", "Zhejiang", "Shandong", "Henan", "Sichuan", "Hubei", "Hunan", "Anhui", "Hebei", "Fujian", "Shaanxi", "Liaoning", "Jiangxi", "Yunnan", "Guangxi", "Shanxi", "Heilongjiang", "Guizhou", "Gansu", "Jilin", "Xinjiang", "Inner Mongolia", "Hainan", "Ningxia", "Qinghai", "Tibet", "Hong Kong", "Macau"],
+            NG: ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara", "Federal Capital Territory"],
+            ZA: ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "North West", "Northern Cape", "Western Cape"],
+            PK: ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Gilgit-Baltistan", "Azad Kashmir", "Islamabad Capital Territory"],
+            PH: ["Ilocos Region", "Cagayan Valley", "Central Luzon", "Calabarzon", "Mimaropa", "Bicol Region", "Western Visayas", "Central Visayas", "Eastern Visayas", "Zamboanga Peninsula", "Northern Mindanao", "Davao Region", "Soccsksargen", "Caraga", "Bangsamoro", "Cordillera Administrative Region", "National Capital Region"],
+            IT: ["Abruzzo", "Aosta Valley", "Apulia", "Basilicata", "Calabria", "Campania", "Emilia-Romagna", "Friuli-Venezia Giulia", "Lazio", "Liguria", "Lombardy", "Marche", "Molise", "Piedmont", "Sardinia", "Sicily", "Trentino-Alto Adige", "Tuscany", "Umbria", "Veneto"],
+            ES: ["Andalusia", "Aragon", "Asturias", "Balearic Islands", "Basque Country", "Canary Islands", "Cantabria", "Castile and León", "Castilla-La Mancha", "Catalonia", "Extremadura", "Galicia", "La Rioja", "Madrid", "Murcia", "Navarre", "Valencian Community", "Ceuta", "Melilla"],
+            JP: ["Hokkaido", "Aomori", "Iwate", "Miyagi", "Akita", "Yamagata", "Fukushima", "Ibaraki", "Tochigi", "Gunma", "Saitama", "Chiba", "Tokyo", "Kanagawa", "Niigata", "Toyama", "Ishikawa", "Fukui", "Yamanashi", "Nagano", "Gifu", "Shizuoka", "Aichi", "Mie", "Shiga", "Kyoto", "Osaka", "Hyogo", "Nara", "Wakayama", "Tottori", "Shimane", "Okayama", "Hiroshima", "Yamaguchi", "Tokushima", "Kagawa", "Ehime", "Kochi", "Fukuoka", "Saga", "Nagasaki", "Kumamoto", "Oita", "Miyazaki", "Kagoshima", "Okinawa"],
+            AE: ["Abu Dhabi", "Ajman", "Dubai", "Fujairah", "Ras Al Khaimah", "Sharjah", "Umm Al Quwain"],
+            NZ: ["Auckland", "Bay of Plenty", "Canterbury", "Gisborne", "Hawke's Bay", "Manawatu-Whanganui", "Marlborough", "Nelson", "Northland", "Otago", "Southland", "Taranaki", "Tasman", "Waikato", "Wellington", "West Coast"],
+            IE: ["Carlow", "Cavan", "Clare", "Cork", "Donegal", "Dublin", "Galway", "Kerry", "Kildare", "Kilkenny", "Laois", "Leitrim", "Limerick", "Longford", "Louth", "Mayo", "Meath", "Monaghan", "Offaly", "Roscommon", "Sligo", "Tipperary", "Waterford", "Westmeath", "Wexford", "Wicklow"]
         };
 
         function populateCountryDropdown() {
@@ -364,11 +1247,11 @@
             [...COUNTRIES]
                 .sort((left, right) => left[1].localeCompare(right[1]))
                 .forEach(([code, name]) => {
-                const opt = document.createElement('option');
-                opt.value = code;
-                opt.textContent = `${code} (${name})`;
-                select.appendChild(opt);
-            });
+                    const opt = document.createElement('option');
+                    opt.value = code;
+                    opt.textContent = `${code} (${name})`;
+                    select.appendChild(opt);
+                });
             select.value = 'IN';
         }
 
@@ -385,16 +1268,16 @@
                     return leftName.localeCompare(rightName);
                 })
                 .forEach(entry => {
-                const opt = document.createElement('option');
-                if (Array.isArray(entry)) {
-                    const [code, name] = entry;
-                    opt.value = name;
-                    opt.label = `${code} - ${name}`;
-                } else {
-                    opt.value = entry;
-                }
-                datalist.appendChild(opt);
-            });
+                    const opt = document.createElement('option');
+                    if (Array.isArray(entry)) {
+                        const [code, name] = entry;
+                        opt.value = name;
+                        opt.label = `${code} - ${name}`;
+                    } else {
+                        opt.value = entry;
+                    }
+                    datalist.appendChild(opt);
+                });
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -404,7 +1287,7 @@
 
             if (!token || role !== 'candidate') {
                 localStorage.clear();
-                window.location.href = './login.html'; 
+                window.location.href = './login.html';
                 return;
             }
 
@@ -418,8 +1301,136 @@
             });
 
             initDragAndDrop();
+            initializeLiveJobSearch();
+            initializeSavedJobs();
             loadResumes();
         });
+
+        function initializeLiveJobSearch() {
+            const form = document.getElementById('liveSearchForm');
+            const searchButton = document.getElementById('liveSearchButton');
+            const jobsTab = document.getElementById('liveJobsTab');
+            const careersTab = document.getElementById('careersTab');
+
+            form.addEventListener('submit', searchLiveOpportunities);
+            jobsTab.addEventListener('click', () => setLiveSearchTab('jobs'));
+            careersTab.addEventListener('click', () => setLiveSearchTab('careers'));
+        }
+
+        function setLiveSearchTab(tab) {
+            const showJobs = tab === 'jobs';
+            document.getElementById('liveJobsTab').setAttribute('aria-selected', String(showJobs));
+            document.getElementById('careersTab').setAttribute('aria-selected', String(!showJobs));
+            document.getElementById('liveJobsPanel').hidden = !showJobs;
+            document.getElementById('careersPanel').hidden = showJobs;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[character]);
+        }
+
+        function safeExternalUrl(value) {
+            try {
+                const url = new URL(value);
+                return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
+            } catch {
+                return '';
+            }
+        }
+
+        async function searchLiveOpportunities(event) {
+            event.preventDefault();
+            const keywordInput = document.getElementById('liveSearchKeyword');
+            const locationInput = document.getElementById('liveSearchLocation');
+            const button = document.getElementById('liveSearchButton');
+            const spinner = document.getElementById('liveSearchSpinner');
+            const buttonLabel = button.querySelector('.button-label');
+            const status = document.getElementById('liveSearchStatus');
+            const keyword = keywordInput.value.trim();
+            if (!keyword) {
+                keywordInput.focus();
+                return;
+            }
+
+            const params = new URLSearchParams({
+                keyword,
+                location: locationInput.value.trim() || 'Remote',
+                country: document.getElementById('prefCountry').value || 'IN',
+                pageSize: '25'
+            });
+            button.disabled = true;
+            spinner.classList.add('show');
+            buttonLabel.textContent = 'Searching';
+            status.className = 'search-status';
+            status.textContent = 'Searching live listings and loading company career pages...';
+            document.getElementById('liveJobsResults').innerHTML = '<div class="search-loading"><span class="spinner show" aria-hidden="true"></span>Checking current listings...</div>';
+
+            try {
+                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`);
+                const data = await parseJsonSafe(response);
+                if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
+
+                renderLiveOpportunityResults(data);
+                const jobCount = data.totalScrapedJobs ?? data.TotalScrapedJobs ?? 0;
+                const careerCount = data.totalCareerPages ?? data.TotalCareerPages ?? 0;
+                status.textContent = `${jobCount} job listing${jobCount === 1 ? '' : 's'} found · ${careerCount} company career site${careerCount === 1 ? '' : 's'} available.`;
+                setLiveSearchTab(jobCount ? 'jobs' : 'careers');
+            } catch (error) {
+                status.className = 'search-status error';
+                status.textContent = error.message || 'Could not complete the live job search.';
+                document.getElementById('liveJobsResults').innerHTML = '<div class="live-empty">Live listings could not be loaded. You can still browse company career sites if available.</div>';
+            } finally {
+                button.disabled = false;
+                spinner.classList.remove('show');
+                buttonLabel.textContent = 'Search jobs';
+            }
+        }
+
+        function renderLiveOpportunityResults(data) {
+            const jobs = data.scrapedJobs ?? data.ScrapedJobs ?? [];
+            const careers = data.careerPageCards ?? data.CareerPageCards ?? [];
+            document.getElementById('liveJobsCount').textContent = jobs.length;
+            document.getElementById('careersCount').textContent = careers.length;
+
+            const jobsContainer = document.getElementById('liveJobsResults');
+            jobsContainer.innerHTML = jobs.length ? jobs.map(job => {
+                const title = job.title ?? job.Title ?? 'Opportunity';
+                const company = job.companyName ?? job.CompanyName ?? 'Company';
+                const location = job.location ?? job.Location ?? 'Location not specified';
+                const source = job.source ?? job.Source ?? 'Job listing';
+                const description = job.description ?? job.Description ?? '';
+                const applyUrl = safeExternalUrl(job.applyUrl ?? job.ApplyUrl ?? '');
+                const applyAction = applyUrl
+                    ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">View role ↗</a>`
+                    : '<span class="live-apply-link disabled">No direct apply link</span>';
+                return `<article class="live-result-card">
+                    <h4>${escapeHtml(title)}</h4>
+                    <div class="live-result-company">${escapeHtml(company)}</div>
+                    <div class="live-result-meta"><span>${escapeHtml(location)}</span><span>${escapeHtml(job.workMode ?? job.WorkMode ?? '')}</span></div>
+                    ${description ? `<p class="live-result-description">${escapeHtml(description)}</p>` : ''}
+                    <div class="live-result-footer"><span class="source-label">${escapeHtml(source)}</span>${applyAction}</div>
+                </article>`;
+            }).join('') : '<div class="live-empty">No live listings matched this search. Try a broader role or location.</div>';
+
+            const careerContainer = document.getElementById('careerPagesResults');
+            careerContainer.innerHTML = careers.length ? careers.map(company => {
+                const name = company.companyName ?? company.CompanyName ?? 'Company';
+                const url = safeExternalUrl(company.careersUrl ?? company.CareersUrl ?? '');
+                const logoUrl = safeExternalUrl(company.logoUrl ?? company.LogoUrl ?? '');
+                const initial = escapeHtml(name.trim().slice(0, 1).toUpperCase());
+                const link = url
+                    ? `<a class="career-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Explore careers ↗</a>`
+                    : '<span class="career-note">Career link unavailable</span>';
+                return `<article class="career-result-card">
+                    <div class="career-mark">${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="" loading="lazy" width="22" height="22" onerror="this.remove()">` : initial}</div>
+                    <h4>${escapeHtml(name)}</h4>
+                    <div class="career-result-meta">${escapeHtml(company.industry ?? company.Industry ?? '')} · ${escapeHtml(company.headquarters ?? company.Headquarters ?? '')}</div>
+                    ${link}
+                </article>`;
+            }).join('') : '<div class="live-empty">No company career pages are registered yet.</div>';
+        }
 
         function initDragAndDrop() {
             const dropZone = document.getElementById('dropZone');
@@ -446,7 +1457,7 @@
                 const files = dt.files;
 
                 if (files && files.length > 0) {
-                    fileInput.files = files; 
+                    fileInput.files = files;
                     handleFileSelection(fileInput);
                 }
             }, false);
@@ -455,7 +1466,7 @@
         function handleFileSelection(input) {
             if (input.files && input.files[0]) {
                 selectedFile = input.files[0];
-                document.getElementById('fileInfo').textContent = `Selected: ${selectedFile.name} (${(selectedFile.size/1024).toFixed(1)} KB)`;
+                document.getElementById('fileInfo').textContent = `Selected: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
                 document.getElementById('analyzeBtn').disabled = false;
             }
         }
@@ -476,6 +1487,10 @@
                 const active = (Array.isArray(resumes) ? resumes : []).find(r => r.isActive || r.IsActive);
                 if (active) {
                     const activeId = active.resumeId ?? active.ResumeId;
+                    const role = active.deducedRole ?? active.DeducedRole;
+                    if (role && !document.getElementById('liveSearchKeyword').value) {
+                        document.getElementById('liveSearchKeyword').value = role;
+                    }
                     await loadResumeDetail(activeId);
                     await loadJobMatches();
                 }
@@ -700,8 +1715,17 @@
                     const title = match.jobTitle ?? 'Job Position';
                     const company = match.companyName ?? 'Confidential Employer';
                     const loc = match.location ?? 'Remote / Global';
-                    const applyUrl = match.applyUrl || '#';
+                    const applyUrl = safeExternalUrl(match.applyUrl || '');
                     const matchedSkills = Array.isArray(match.matchedSkills) ? match.matchedSkills.join(', ') : (match.matchedSkills || 'None');
+                    const savedJob = {
+                        id: String(match.jobId ?? match.id ?? `${title}|${company}|${loc}`),
+                        title,
+                        company,
+                        location: loc,
+                        applyUrl,
+                        matchScore: score
+                    };
+                    const isSaved = getSavedJobs().some(job => job.id === savedJob.id);
 
                     let badgeClass = 'match-low';
                     if (score >= 70) badgeClass = 'match-high';
@@ -712,31 +1736,145 @@
                     cardElement.innerHTML = `
                         <div class="job-header">
                             <div class="job-title-block">
-                                <h4>${title}</h4>
-                                <p>🏢 ${company}</p>
+                                <h4>${escapeHtml(title)}</h4>
+                                <p>🏢 ${escapeHtml(company)}</p>
                             </div>
                             <div class="job-match-badge ${badgeClass}">
                                 ${score}% Match
                             </div>
                         </div>
                         <div class="job-meta-details">
-                            <span>📍 ${loc}</span>
+                            <span>📍 ${escapeHtml(loc)}</span>
                         </div>
                         <div class="job-skills-tracking">
-                            <div class="skills-line"><span class="txt-success">✓ Matched:</span> ${matchedSkills}</div>
+                            <div class="skills-line"><span class="txt-success">✓ Matched:</span> ${escapeHtml(matchedSkills)}</div>
                         </div>
-                        <div style="display: flex; justify-content: flex-end; margin-top: 8px; border-top: 1px dashed var(--border); padding-top: 14px;">
-                            <a href="${applyUrl}" target="_blank" rel="noopener noreferrer" 
-                               style="background: var(--primary); color: white; text-decoration: none; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: background 0.2s; display: inline-flex; align-items: center; gap: 4px;">
-                                Apply Now ↗
-                            </a>
+                        <div class="candidate-job-actions">
+                            <button class="bookmark-job-button${isSaved ? ' is-saved' : ''}" type="button" aria-pressed="${isSaved}">
+                                ${isSaved ? '★ Saved' : '☆ Save role'}
+                            </button>
+                            ${applyUrl ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">Apply now ↗</a>` : ''}
                         </div>
                     `;
+                    cardElement.querySelector('.bookmark-job-button').addEventListener('click', event => toggleSavedJob(savedJob, event.currentTarget));
                     jobsContainer.appendChild(cardElement);
                 });
             } else {
                 jobsContainer.innerHTML = `<span style="font-size:13px; color:var(--text-muted); text-align:center; display:block; padding:20px;">No positions available matching this criteria at this time.</span>`;
             }
+        }
+
+        const SAVED_JOBS_KEY = 'skillforgeSavedJobs';
+
+        function getSavedJobs() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(SAVED_JOBS_KEY) || '[]');
+                return Array.isArray(saved) ? saved : [];
+            } catch (error) {
+                console.error('Saved roles could not be read from this browser.', error);
+                return [];
+            }
+        }
+
+        function initializeSavedJobs() {
+            const toggle = document.getElementById('savedJobsToggle');
+            const panel = document.getElementById('savedJobsPanel');
+            toggle.addEventListener('click', () => {
+                const isExpanded = toggle.getAttribute('aria-expanded') === 'true';
+                toggle.setAttribute('aria-expanded', String(!isExpanded));
+                panel.hidden = isExpanded;
+                if (!isExpanded) renderSavedJobs();
+            });
+            updateSavedJobsCount();
+        }
+
+        function toggleSavedJob(job, button) {
+            const saved = getSavedJobs();
+            const existingIndex = saved.findIndex(item => item.id === job.id);
+            if (existingIndex >= 0) {
+                saved.splice(existingIndex, 1);
+                button.textContent = '☆ Save role';
+                button.classList.remove('is-saved');
+                button.setAttribute('aria-pressed', 'false');
+                document.getElementById('savedJobsStatus').textContent = 'Role removed from saved opportunities.';
+            } else {
+                saved.unshift(job);
+                button.textContent = '★ Saved';
+                button.classList.add('is-saved');
+                button.setAttribute('aria-pressed', 'true');
+                document.getElementById('savedJobsStatus').textContent = 'Role saved to your opportunities.';
+            }
+            try {
+                localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(saved));
+            } catch (error) {
+                console.error('Saved roles could not be stored in this browser.', error);
+                document.getElementById('savedJobsStatus').textContent = 'Your browser could not save this role. Check available storage and try again.';
+                return;
+            }
+            updateSavedJobsCount();
+            if (!document.getElementById('savedJobsPanel').hidden) renderSavedJobs();
+        }
+
+        function updateSavedJobsCount() {
+            document.getElementById('savedJobsCount').textContent = getSavedJobs().length;
+        }
+
+        function renderSavedJobs() {
+            const savedJobsList = document.getElementById('savedJobsList');
+            const savedJobs = getSavedJobs();
+            savedJobsList.replaceChildren();
+            if (!savedJobs.length) {
+                savedJobsList.innerHTML = '<div class="live-empty">Saved roles will appear here.</div>';
+                return;
+            }
+
+            savedJobs.forEach(job => {
+                const card = document.createElement('article');
+                card.className = 'saved-job-card';
+                const title = document.createElement('h4');
+                title.textContent = job.title;
+                const company = document.createElement('p');
+                company.textContent = `${job.company} · ${job.location}`;
+                const actions = document.createElement('div');
+                actions.className = 'candidate-job-actions';
+                const removeButton = document.createElement('button');
+                removeButton.className = 'bookmark-job-button is-saved';
+                removeButton.type = 'button';
+                removeButton.textContent = '★ Remove';
+                removeButton.setAttribute('aria-label', `Remove ${job.title} from saved roles`);
+                removeButton.addEventListener('click', () => {
+                    const updated = getSavedJobs().filter(item => item.id !== job.id);
+                    try {
+                        localStorage.setItem(SAVED_JOBS_KEY, JSON.stringify(updated));
+                    } catch (error) {
+                        console.error('Saved roles could not be updated in this browser.', error);
+                        document.getElementById('savedJobsStatus').textContent = 'Your browser could not update saved roles. Check available storage and try again.';
+                        return;
+                    }
+                    updateSavedJobsCount();
+                    renderSavedJobs();
+                    document.getElementById('savedJobsStatus').textContent = 'Role removed from saved opportunities.';
+                    document.querySelectorAll('.bookmark-job-button').forEach(button => {
+                        if (button.closest('.job-card')?.querySelector('h4')?.textContent === job.title) {
+                            button.textContent = '☆ Save role';
+                            button.classList.remove('is-saved');
+                            button.setAttribute('aria-pressed', 'false');
+                        }
+                    });
+                });
+                actions.append(removeButton);
+                if (job.applyUrl) {
+                    const applyLink = document.createElement('a');
+                    applyLink.className = 'live-apply-link';
+                    applyLink.href = job.applyUrl;
+                    applyLink.target = '_blank';
+                    applyLink.rel = 'noopener noreferrer';
+                    applyLink.textContent = 'Apply now ↗';
+                    actions.append(applyLink);
+                }
+                card.append(title, company, actions);
+                savedJobsList.append(card);
+            });
         }
 
         function handleLogout() {
@@ -745,4 +1883,5 @@
         }
     </script>
 </body>
+
 </html>

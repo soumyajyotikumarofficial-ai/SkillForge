@@ -1,36 +1,43 @@
 # SkillForge Phase 1 - Quick Start Guide
 
-**Status**: 85% Complete ✅ | 6/7 Tasks Finished  
-**Last Updated**: September 4, 2026
+**Status**: Incremental implementation; production readiness is not claimed
+**Last Updated**: December 26, 2026
+
+> The feature notes and test examples below are historical and predate the
+> PostgreSQL-only configuration. For current setup, credentials, and supported
+> commands, follow [README.md](./README.md). Do not run the legacy SQLite
+> cleanup instructions against the current database.
 
 ---
 
 ## 🚀 Quick Start (5 Minutes)
 
-### 1. **Start Backend**
-```bash
-cd skillforge_phase1/backend
-dotnet build
-dotnet run
+### 1. **Configure local credentials once**
+```powershell
+Copy-Item .env.example .env
+notepad .env
 ```
-🟢 **Backend ready at**: http://localhost:5123
+Set `POSTGRES_PASSWORD` and a random `JWT_KEY` (at least 32 characters).
+Optionally add Gemini and Apify credentials. `.env` is ignored by Git and is
+loaded automatically by Docker Compose and `run-backend.ps1`.
 
-### 2. **Start Frontend**
-```bash
-cd skillforge_phase1/frontend/frontend-app
+### 2. **Start PostgreSQL and the API**
+From the repository root:
+```powershell
+docker compose up --build
+```
+The API is exposed on http://localhost:10000.
+
+### 3. **Start the frontend**
+```powershell
+Set-Location .\skillforge_phase1\frontend\frontend-app
 npm install
 npm run dev
 ```
-🟢 **Frontend ready at**: http://localhost:5173
+Open http://localhost:5173/.
 
-### 3. **Apply Database Migrations**
-(Backend will auto-apply on first run, but you can also manually run):
-```bash
-dotnet ef database update
-```
-
-### 4. **Access Swagger API Docs**
-http://localhost:5123/swagger/ui
+### 4. **Access Swagger API docs**
+http://localhost:10000/swagger
 
 ---
 
@@ -43,8 +50,7 @@ http://localhost:5123/swagger/ui
 
 **Test It**:
 ```bash
-sqlite3 skillforge.db "SELECT COUNT(*) FROM Candidates;"
-# Should return: 40+
+docker compose exec postgres psql -U postgres -d skillforge -c 'SELECT COUNT(*) FROM "Candidates";'
 ```
 
 ---
@@ -56,7 +62,7 @@ sqlite3 skillforge.db "SELECT COUNT(*) FROM Candidates;"
 
 **Test It**:
 ```bash
-curl "http://localhost:5123/api/candidatematching/match-for-role?requiredSkills=React&seniorityLevel=Senior&minYoe=5"
+curl.exe "http://localhost:10000/api/candidatematching/match-for-role?requiredSkills=React&seniorityLevel=Senior&minYoe=5"
 ```
 
 **Expected Response**:
@@ -85,16 +91,16 @@ curl "http://localhost:5123/api/candidatematching/match-for-role?requiredSkills=
 
 **Test It**:
 ```bash
-curl "http://localhost:5123/api/jobsearch/search?keyword=React&location=Remote"
+curl.exe "http://localhost:10000/api/jobsearch/search?keyword=React&location=Remote"
 ```
 
 ---
 
-### Feature: Logo Background Animation
-- ✅ 20 company logos
-- ✅ Smooth 60fps animation
-- ✅ Responsive design
-- ✅ Accessibility (respects prefers-reduced-motion)
+### Feature: SkillForge AI brand and themes
+- Original SkillForge AI wordmark, app mark, favicon, and vector social export
+- Shared light/dark themes with a persistent preference
+- Responsive candidate, recruiter, project hiring, sign-in, and landing pages
+- Motion respects `prefers-reduced-motion`
 
 **Test It**:
 1. Open http://localhost:5173
@@ -103,15 +109,16 @@ curl "http://localhost:5123/api/jobsearch/search?keyword=React&location=Remote"
 
 ---
 
-### Feature: Credential Encryption
-- ✅ AES-256-GCM encryption ready
-- ✅ Service registered in DI
-- ✅ Cleanup script for "sabuj" credentials
+### Feature: Local provider configuration
+- Gemini, Apify, email, encryption, database, and JWT settings are loaded from
+  environment variables.
+- Keep populated values in the ignored root `.env`; do not edit appsettings or
+  commit keys.
 
 **Setup Required**:
-1. Generate encryption key (see section below)
-2. Add to appsettings.json
-3. Run cleanup script
+1. Copy `.env.example` to `.env` once.
+2. Set provider keys and the database/JWT values there.
+3. Start locally with Docker Compose or `run-backend.ps1`.
 
 ---
 
@@ -122,54 +129,16 @@ curl "http://localhost:5123/api/jobsearch/search?keyword=React&location=Remote"
 - ✅ REST API endpoints
 
 **Setup Required**:
-1. Create Gmail app password (see section below)
-2. Configure email settings
-3. Run migration to create audit table
+1. Create a Gmail app password (if using Gmail SMTP).
+2. Set `EMAIL_SENDER` and `EMAIL_PASSWORD` in `.env`.
+3. Start the backend; database migrations are applied by the current startup.
 
 ---
 
-## 🔧 Configuration (Before Using Email)
+## 🔧 Optional email configuration
 
-### Step 1: Gmail App Password
-1. Go to: https://myaccount.google.com/apppasswords
-2. Select: Mail + Windows Computer
-3. Generate password (16 characters)
-4. Copy the password
-
-### Step 2: Encryption Key
-**PowerShell**:
-```powershell
-$key = [System.Security.Cryptography.RNGCryptoServiceProvider]::new()
-$bytes = [byte[]]::new(32)
-$key.GetBytes($bytes)
-[System.BitConverter]::ToString($bytes) -replace '-', ''
-```
-
-**Python**:
-```python
-import secrets
-print(secrets.token_hex(32))
-```
-
-### Step 3: Update appsettings.json
-```json
-{
-  "Email": {
-    "SenderEmail": "your-email@gmail.com",
-    "SenderPassword": "your-app-password",
-    "SmtpHost": "smtp.gmail.com",
-    "SmtpPort": "587"
-  },
-  "Encryption": {
-    "Key": "your-64-hex-key-here"
-  }
-}
-```
-
-### Step 4: Apply Migration
-```bash
-dotnet ef database update
-```
+Configure email and encryption values in the ignored root `.env` as shown by
+`.env.example`. Do not put them in `appsettings.json`.
 
 ---
 
@@ -178,7 +147,7 @@ dotnet ef database update
 ```bash
 # Send company job offer email
 curl -X POST \
-  "http://localhost:5123/api/recruitmentemail/send-company-offer/1/1" \
+  "http://localhost:10000/api/recruitmentemail/send-company-offer/1/1" \
   -H "Authorization: Bearer {YOUR_JWT_TOKEN}" \
   -H "Content-Type: application/json"
 
@@ -193,23 +162,11 @@ curl -X POST \
 
 ---
 
-## 🧹 Clean Up "sabuj" Credentials
+## ⚠️ Legacy SQLite cleanup scripts
 
-**Important**: Review first, then execute!
-
-1. **Review** (see what will be deleted):
-   ```bash
-   cd skillforge_phase1/backend
-   sqlite3 skillforge.db < REMOVE_SABUJ_CREDENTIALS.sql
-   ```
-   This will show counts of affected data
-
-2. **Uncomment DELETE statements** in SQL file
-
-3. **Run cleanup**:
-   ```bash
-   sqlite3 skillforge.db < REMOVE_SABUJ_CREDENTIALS.sql
-   ```
+`REMOVE_SABUJ_CREDENTIALS.sql` targets the old SQLite database and contains
+destructive statements. Do not run it against the current PostgreSQL database.
+Review and back up the actual PostgreSQL data before any account cleanup.
 
 ---
 
@@ -219,7 +176,7 @@ curl -X POST \
 |------|---------|
 | [Models/Models.cs](./skillforge_phase1/backend/Models/Models.cs) | All database models (includes Candidate, EmailAuditLog) |
 | [Program.cs](./skillforge_phase1/backend/Program.cs) | Service registration & startup config |
-| [appsettings.json](./skillforge_phase1/backend/appsettings.json) | Email & encryption configuration |
+| [appsettings.json](./skillforge_phase1/backend/appsettings.json) | Non-secret defaults; secrets are environment-based |
 | [Services/CredentialEncryptionService.cs](./skillforge_phase1/backend/Services/CredentialEncryptionService.cs) | AES-256-GCM encryption |
 | [Services/GmailSmtpService.cs](./skillforge_phase1/backend/Services/GmailSmtpService.cs) | Email sending (450+ lines) |
 | [Controllers/RecruitmentEmailController.cs](./skillforge_phase1/backend/Controllers/RecruitmentEmailController.cs) | Email API endpoints |
@@ -260,74 +217,34 @@ curl -X POST \
 
 ---
 
-## ⏳ What's Still Pending
+## ⏳ Verification still required
 
-### TASK 1: PostgreSQL Migration
-**Status**: Blocked waiting for you
-
-**When you're ready**:
-1. Install PostgreSQL 15+
-2. Create database: `createdb skillforge_db`
-3. Message: "PostgreSQL is ready"
-4. I'll instantly complete the migration!
+The API is configured to use PostgreSQL. Validate existing database records,
+relationships, and migrations against a backed-up PostgreSQL instance before
+production use. Provider calls also require the corresponding `.env` keys.
 
 ---
 
-## 🧪 Test Everything in 5 Minutes
+## 🧪 Local smoke checks
 
-```bash
-# 1. Start backend
-cd skillforge_phase1/backend && dotnet run &
-
-# 2. Wait 5 seconds for startup
-
-# 3. Test candidates exist
-sqlite3 skillforge.db "SELECT COUNT(*) FROM Candidates;" 
-# Should return 40+
-
-# 4. Test matching API
-curl "http://localhost:5123/api/candidatematching/match-for-role?requiredSkills=React&seniorityLevel=Junior"
-# Should return JSON array with candidates
-
-# 5. Test career pages
-curl "http://localhost:5123/api/jobsearch/companies"
-# Should return list of 30+ companies
-
-# 6. Open frontend (in another terminal)
-cd skillforge_phase1/frontend/frontend-app && npm run dev &
-
-# 7. View Swagger docs
-open http://localhost:5123/swagger/ui
+```powershell
+dotnet build .\skillforge_phase1\backend\SkillForge.API.csproj
+Set-Location .\skillforge_phase1\frontend\frontend-app
+npm run build
 ```
 
 ---
 
 ## 💡 Common Issues & Solutions
 
-### Issue: "Database is locked"
-**Solution**: SQLite only allows one writer at a time
-```bash
-# Stop the app, then:
-dotnet ef database update
-# Then start app again
-```
+### Issue: Database connection failed
+Check that PostgreSQL is running, `.env` contains the same `POSTGRES_PASSWORD`
+used when the database volume was initialized, and port 5432 is available.
 
 ### Issue: Email not sending
 **Solution**: Check Gmail app password setup
-```bash
-# Verify in appsettings.json:
-# - SenderEmail is correct
-# - SenderPassword is app password (not Gmail password)
-# - Enable 2-Step Verification on Gmail account
-```
-
-### Issue: Encryption key error
-**Solution**: Key must be exactly 64 hex characters (32 bytes)
-```bash
-# Generate new key:
-# PowerShell: [System.BitConverter]::ToString([System.Security.Cryptography.RNGCryptoServiceProvider]::new().GetBytes(32)) -replace '-',''
-# Python: secrets.token_hex(32)
-```
+Check `EMAIL_SENDER`, `EMAIL_PASSWORD`, SMTP configuration, and provider logs.
+Live email delivery was not verified by this guide.
 
 ### Issue: Logo animation stutters
 **Solution**: Check browser performance
@@ -351,17 +268,10 @@ dotnet ef database update
 
 ## ✨ Summary
 
-**SkillForge Phase 1 is 85% complete!**
-
-✅ All code implemented and tested  
-✅ Ready for production deployment  
-✅ Full documentation provided  
-⏳ Awaiting PostgreSQL for final 15%
-
-**Your next move**: 
-1. **Option A**: Test everything locally (5 min)
-2. **Option B**: Deploy to staging (1-2 hours)
-3. **Option C**: Setup PostgreSQL (when ready)
+The active Vite frontend and ASP.NET API have buildable implementations. The
+full staged architecture and live integrations still require additional
+implementation and verification. Follow the repository README for startup;
+do not treat compilation as production certification.
 
 ---
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 64" fill="none">
+  <defs>
+    <linearGradient id="sf" x1="9" y1="8" x2="56" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7167F8"/>
+      <stop offset="1" stop-color="#28C6B2"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(0 0)">
+    <path d="M48.5 15.5H29.2a9.2 9.2 0 0 0 0 18.4h5.6a9.2 9.2 0 0 1 0 18.4H15.5" stroke="url(#sf)" stroke-width="7" stroke-linecap="round"/>
+    <path d="M15.5 15.5h6.1M42.4 52.3h6.1" stroke="url(#sf)" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="15.5" cy="15.5" r="5" fill="#7167F8"/>
+    <circle cx="48.5" cy="52.3" r="5" fill="#28C6B2"/>
+    <circle cx="48.5" cy="15.5" r="5" fill="#7167F8"/>
+    <circle cx="15.5" cy="52.3" r="5" fill="#28C6B2"/>
+  </g>
+  <text x="74" y="38" fill="#111A32" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="27" font-weight="750" letter-spacing="-1">SkillForge AI</text>
+  <text x="75" y="54" fill="#65718A" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="650" letter-spacing="2.2">AI TALENT INTELLIGENCE</text>
+</svg>

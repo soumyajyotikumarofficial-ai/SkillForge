@@ -1,0 +1,13 @@
+# SkillForge Phase 1 UI enhancement
+
+| Existing capability | Enhancement in this update | Regression coverage |
+| --- | --- | --- |
+| Candidate sign-in, registration, and role selection | Consistent SkillForge AI identity, accessible theme control, responsive form surfaces | Existing login/register forms and role-selection handlers remain in place; browser smoke check covers page render and theme toggle |
+| Candidate resume upload, two-resume management, analysis, profile details, and preferences | Unified light/dark styling, improved responsive layout and focus states; saved-job controls added to matched roles | Candidate page and upload controls are preserved; build and responsive browser checks; authenticated API flow requires a running backend |
+| Candidate live job search and company career listings | Preserved API search and source tabs with themed result cards; added locally persisted bookmarks for matched roles | Search form, live/career tabs, and apply links remain; browser check covers bookmark add/remove and reload persistence |
+| Recruiter job posting, AI-ranked candidates, candidate selection, contact reveal, and email | Executive-style shared workspace styling, candidate cards, readable match states, and side-by-side comparison of up to two candidates | Existing submit, match, select, and email handlers remain; comparison selection/clear and responsive layout are included in final browser checks; authenticated API flow requires a running backend |
+| Project hiring intake, team recommendation, role/skill adjustments, approval, matching, and selection email | Staffing summary, interactive role/skill coverage view, ranked-candidate skill heatmap, and per-role candidate-to-seat visualization | Existing project form and team workflow remain; role/skill changes and coverage display are included in final browser checks; backend-driven plan and email steps require a running backend |
+| Existing user records, authentication, integrations, and database relationships | Frontend-only update; no API, database, or migration changes | No backend files changed by this UI update |
+| No branded logo asset set or cross-screen persistent theme control | Original vector mark and wordmark, inverse logo, SVG favicon, 1200×627 LinkedIn export, and a year-long theme preference cookie | Asset/build checks; theme preference is checked across reloads |
+
+The frontend package does not currently define a page-level automated test suite. Final browser checks cover API-independent comparison and staffing-plan interactions; API-dependent matching, selection, contact disclosure, and email checks require a running backend and configured provider services.

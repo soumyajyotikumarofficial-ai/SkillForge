@@ -13,10 +13,10 @@ let logoBackground: ReturnType<typeof initializeLogoBackground> = null;
 document.addEventListener('DOMContentLoaded', () => {
     // Initialize company logo background
     logoBackground = initializeLogoBackground();
-    
+
     // Initialize upload form
     initializeUploadForm();
-    
+
     // Initialize navigation
     initializeNavigation();
 });
@@ -93,10 +93,13 @@ async function submitResume(file: File): Promise<void> {
         const formData = new FormData();
         formData.append('file', file);
 
-        // Replace with actual API endpoint
-        const response = await fetch('/api/ai/analyse-resume', {
+        const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:10000';
+        const response = await fetch(`${apiBaseUrl}/api/Candidate/resumes`, {
             method: 'POST',
-            body: formData
+            body: formData,
+            headers: {
+                Authorization: `Bearer ${localStorage.getItem('token') ?? ''}`
+            }
         });
 
         if (!response.ok) {
@@ -156,7 +159,7 @@ function initializeNavigation(): void {
     backBtn.addEventListener('click', () => {
         resultsSection.style.display = 'none';
         uploadSection.style.display = 'block';
-        
+
         // Reset form
         const fileInput = document.getElementById('fileInput') as HTMLInputElement;
         if (fileInput) fileInput.value = '';
@@ -177,7 +180,7 @@ window.addEventListener('beforeunload', () => {
  */
 document.addEventListener('visibilitychange', () => {
     if (!logoBackground) return;
-    
+
     if (document.hidden) {
         logoBackground.pause();
     } else {

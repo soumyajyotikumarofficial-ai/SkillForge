@@ -1,20 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SkillForge - AI Resume Analyzer</title>
+    <meta http-equiv="refresh" content="0; url=./landing.html">
+    <title>SkillForge AI - Talent Intelligence</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skillforge-favicon.svg">
+    <script>
+        window.location.replace('./landing.html');
+    </script>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { 
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: #e2e8f0;
             min-height: 100vh;
         }
-        
+
         /* HEADER */
-        .header { 
+        .header {
             background: rgba(15, 23, 42, 0.95);
             border-bottom: 1px solid rgba(100, 116, 139, 0.3);
             padding: 1.5rem 2rem;
@@ -23,155 +34,172 @@
             z-index: 100;
             backdrop-filter: blur(10px);
         }
-        .logo { 
-            display: flex; 
-            align-items: center; 
-            gap: 0.75rem; 
-            font-weight: 700; 
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
             font-size: 1.5rem;
         }
-        .logo-mark { 
-            width: 2.5rem; 
-            height: 2.5rem; 
+
+        .logo-mark {
+            width: 2.5rem;
+            height: 2.5rem;
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-            border-radius: 0.75rem; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            color: white; 
+            border-radius: 0.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
             font-weight: 800;
         }
-        
+
         /* UPLOAD SECTION */
-        .upload-section { 
-            padding: 4rem 2rem; 
-            max-width: 600px; 
+        .upload-section {
+            padding: 4rem 2rem;
+            max-width: 600px;
             margin: 0 auto;
         }
-        .upload-container { 
+
+        .upload-container {
             background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.8) 100%);
             border: 1px solid rgba(100, 116, 139, 0.3);
-            border-radius: 1.5rem; 
+            border-radius: 1.5rem;
             padding: 3rem;
             backdrop-filter: blur(10px);
         }
-        .upload-hero { 
-            text-align: center; 
+
+        .upload-hero {
+            text-align: center;
             margin-bottom: 2rem;
         }
-        .upload-hero h1 { 
+
+        .upload-hero h1 {
             font-size: 2.5rem;
-            margin-bottom: 0.75rem; 
+            margin-bottom: 0.75rem;
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
-        .upload-hero p { 
-            font-size: 1rem; 
+
+        .upload-hero p {
+            font-size: 1rem;
             color: #94a3b8;
         }
-        
+
         /* DROP ZONE */
-        .drop-zone { 
+        .drop-zone {
             border: 2px dashed rgba(99, 102, 241, 0.5);
-            border-radius: 1rem; 
-            padding: 2.5rem; 
-            text-align: center; 
+            border-radius: 1rem;
+            padding: 2.5rem;
+            text-align: center;
             cursor: pointer;
             transition: all 0.3s;
             background: rgba(99, 102, 241, 0.05);
         }
-        .drop-zone:hover { 
+
+        .drop-zone:hover {
             border-color: #6366f1;
             background: rgba(99, 102, 241, 0.1);
         }
-        .drop-icon { 
-            font-size: 3.5rem; 
+
+        .drop-icon {
+            font-size: 3.5rem;
             margin-bottom: 1rem;
         }
-        .drop-title { 
-            font-weight: 600; 
+
+        .drop-title {
+            font-weight: 600;
             font-size: 1.1rem;
             margin-bottom: 0.25rem;
         }
-        .drop-hint { 
-            font-size: 0.875rem; 
+
+        .drop-hint {
+            font-size: 0.875rem;
             color: #94a3b8;
         }
-        
+
         /* BUTTON */
-        .submit-btn { 
+        .submit-btn {
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-            color: white; 
-            border: none; 
-            padding: 1rem 2rem; 
-            border-radius: 0.75rem; 
-            font-weight: 600; 
-            font-size: 1rem; 
-            cursor: pointer; 
-            width: 100%; 
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            width: 100%;
             margin-top: 2rem;
             transition: all 0.3s;
         }
-        .submit-btn:hover { 
+
+        .submit-btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 20px 40px rgba(99, 102, 241, 0.3);
         }
+
         .submit-btn:disabled {
             opacity: 0.6;
             cursor: not-allowed;
         }
-        
+
         /* RESULTS */
-        .results-section { 
+        .results-section {
             display: none;
-            max-width: 1200px; 
-            margin: 0 auto; 
+            max-width: 1200px;
+            margin: 0 auto;
             padding: 2rem;
         }
-        .back-btn { 
-            background: none; 
-            border: none; 
+
+        .back-btn {
+            background: none;
+            border: none;
             color: #6366f1;
-            cursor: pointer; 
+            cursor: pointer;
             font-weight: 500;
             margin-bottom: 2rem;
             padding: 0.5rem;
         }
-        .back-btn:hover { color: #a855f7; }
-        
+
+        .back-btn:hover {
+            color: #a855f7;
+        }
+
         /* GRID */
-        .results-grid { 
+        .results-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
             gap: 2rem;
             margin-bottom: 2rem;
         }
-        
+
         /* CARDS */
-        .card { 
+        .card {
             background: rgba(30, 41, 59, 0.6);
             border: 1px solid rgba(100, 116, 139, 0.3);
-            border-radius: 1.5rem; 
+            border-radius: 1.5rem;
             padding: 2rem;
             backdrop-filter: blur(10px);
             transition: all 0.3s;
         }
+
         .card:hover {
             border-color: rgba(99, 102, 241, 0.5);
             background: rgba(30, 41, 59, 0.8);
         }
-        
-        .card-label { 
-            font-size: 0.75rem; 
-            font-weight: 600; 
+
+        .card-label {
+            font-size: 0.75rem;
+            font-weight: 600;
             text-transform: uppercase;
             color: #94a3b8;
             letter-spacing: 0.1em;
             margin-bottom: 1rem;
         }
-        
+
         /* SCORE CARD */
         .score-card {
             text-align: center;
@@ -180,8 +208,9 @@
             align-items: center;
             justify-content: center;
         }
-        .score-number { 
-            font-size: 4rem; 
+
+        .score-number {
+            font-size: 4rem;
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
@@ -189,7 +218,8 @@
             font-weight: 800;
             margin: 1rem 0;
         }
-        .score-label { 
+
+        .score-label {
             display: inline-block;
             padding: 0.5rem 1rem;
             background: rgba(99, 102, 241, 0.2);
@@ -198,162 +228,195 @@
             font-weight: 600;
             margin-top: 1rem;
         }
-        
+
         /* CANDIDATE CARD */
-        .candidate-card { 
+        .candidate-card {
             text-align: center;
         }
-        .candidate-avatar { 
-            width: 5rem; 
-            height: 5rem; 
+
+        .candidate-avatar {
+            width: 5rem;
+            height: 5rem;
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
             border-radius: 50%;
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            color: white; 
-            font-weight: 700; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
             font-size: 1.75rem;
             margin: 0 auto 1rem;
         }
-        .candidate-name { 
-            font-size: 1.75rem; 
+
+        .candidate-name {
+            font-size: 1.75rem;
             margin-bottom: 1.5rem;
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
         }
-        
-        .detail-row { 
+
+        .detail-row {
             padding: 0.75rem 0;
             border-bottom: 1px solid rgba(100, 116, 139, 0.3);
-            display: flex; 
+            display: flex;
             justify-content: space-between;
             font-size: 0.9rem;
         }
-        .detail-row:last-child { border-bottom: none; }
-        .detail-label { 
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
             color: #94a3b8;
             font-weight: 500;
         }
-        .detail-value { 
+
+        .detail-value {
             color: #cbd5e1;
             font-weight: 600;
         }
-        
+
         /* SUMMARY CARD */
-        .summary-card { 
+        .summary-card {
             grid-column: 1 / -1;
         }
-        .summary-text { 
-            font-size: 1.1rem; 
+
+        .summary-text {
+            font-size: 1.1rem;
             line-height: 1.8;
             color: #cbd5e1;
             margin-bottom: 1rem;
             font-style: italic;
         }
-        .powered-by { 
-            font-size: 0.85rem; 
+
+        .powered-by {
+            font-size: 0.85rem;
             color: #94a3b8;
             text-align: right;
         }
-        
+
         /* SKILLS CARD */
-        .skills-card { 
+        .skills-card {
             grid-column: 1 / -1;
         }
-        .skills-header { 
-            display: flex; 
-            justify-content: space-between; 
+
+        .skills-header {
+            display: flex;
+            justify-content: space-between;
             align-items: flex-start;
             margin-bottom: 1.5rem;
         }
-        .skills-count { 
-            font-size: 0.875rem; 
+
+        .skills-count {
+            font-size: 0.875rem;
             color: #94a3b8;
             margin-top: 0.5rem;
         }
-        .skills-badge { 
+
+        .skills-badge {
             background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
             color: white;
-            width: 3rem; 
-            height: 3rem; 
-            border-radius: 50%; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            font-weight: 700; 
+            width: 3rem;
+            height: 3rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
             font-size: 1.25rem;
         }
-        .skills-grid { 
-            display: flex; 
-            flex-wrap: wrap; 
+
+        .skills-grid {
+            display: flex;
+            flex-wrap: wrap;
             gap: 0.75rem;
         }
-        .skill-chip { 
+
+        .skill-chip {
             background: rgba(99, 102, 241, 0.2);
             color: #cbd5e1;
-            padding: 0.625rem 1rem; 
-            border-radius: 9999px; 
-            font-size: 0.875rem; 
+            padding: 0.625rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
             font-weight: 500;
             border: 1px solid rgba(99, 102, 241, 0.3);
             transition: all 0.3s;
         }
+
         .skill-chip:hover {
             background: rgba(99, 102, 241, 0.3);
             border-color: rgba(99, 102, 241, 0.6);
         }
-        
+
         /* NEXT STEPS */
-        .next-steps-card { 
+        .next-steps-card {
             grid-column: 1 / -1;
         }
-        .next-steps-grid { 
-            display: grid; 
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); 
+
+        .next-steps-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 1.5rem;
             margin-top: 1.5rem;
         }
-        .next-step-item { 
-            display: flex; 
-            gap: 1rem; 
+
+        .next-step-item {
+            display: flex;
+            gap: 1rem;
             padding: 1rem;
             border-radius: 0.75rem;
             transition: all 0.3s;
         }
-        .next-step-item:hover { 
+
+        .next-step-item:hover {
             background: rgba(99, 102, 241, 0.1);
         }
-        .next-step-icon { 
-            width: 3rem; 
-            height: 3rem; 
+
+        .next-step-icon {
+            width: 3rem;
+            height: 3rem;
             border-radius: 0.5rem;
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
             font-size: 1.5rem;
             flex-shrink: 0;
         }
-        .next-step-title { 
-            font-weight: 600; 
+
+        .next-step-title {
+            font-weight: 600;
             color: #cbd5e1;
             margin-bottom: 0.25rem;
         }
-        .next-step-desc { 
-            font-size: 0.85rem; 
+
+        .next-step-desc {
+            font-size: 0.85rem;
             color: #94a3b8;
         }
-        
+
         @media (max-width: 768px) {
-            .upload-section { padding: 2rem 1rem; }
-            .upload-container { padding: 1.5rem; }
-            .results-grid { grid-template-columns: 1fr; }
-            .upload-hero h1 { font-size: 1.75rem; }
+            .upload-section {
+                padding: 2rem 1rem;
+            }
+
+            .upload-container {
+                padding: 1.5rem;
+            }
+
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .upload-hero h1 {
+                font-size: 1.75rem;
+            }
         }
     </style>
 </head>
+
 <body>
     <header class="header">
         <div class="logo">
@@ -382,7 +445,7 @@
 
     <div id="resultsSection" class="results-section">
         <button id="backBtn" class="back-btn">← Analyse Another Resume</button>
-        
+
         <div class="results-grid">
             <div class="card score-card">
                 <p class="card-label">Resume Score</p>
@@ -445,7 +508,7 @@
 
     <script type="module">
         const API_URL = 'http://localhost:5000/api';
-        
+
         // DOM Elements
         const uploadSection = document.getElementById('uploadSection');
         const resultsSection = document.getElementById('resultsSection');
@@ -487,7 +550,7 @@
                 });
 
                 if (!response.ok) throw new Error('API error: ' + response.statusText);
-                
+
                 const data = await response.json();
                 renderResults(data);
                 uploadSection.style.display = 'none';
@@ -514,7 +577,7 @@
 
             scoreNumber.textContent = score;
             scoreLabel.textContent = getScoreLabel(score);
-            
+
             const initials = name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
             candidateAvatar.textContent = initials;
             candidateName.textContent = name;
@@ -528,7 +591,7 @@
             `;
 
             summaryText.textContent = data.summary || '-';
-            
+
             skillsCountText.textContent = `${skills.length} skill${skills.length !== 1 ? 's' : ''} found`;
             skillsBadge.textContent = skills.length;
             skillsGrid.innerHTML = skills.map(s => `<div class="skill-chip">${s}</div>`).join('');
@@ -542,4 +605,5 @@
         }
     </script>
 </body>
+
 </html>

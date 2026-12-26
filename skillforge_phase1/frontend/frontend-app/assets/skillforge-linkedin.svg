@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="627" viewBox="0 0 1200 627" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="70" y1="30" x2="1122" y2="622" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111A32"/>
+      <stop offset="1" stop-color="#20234B"/>
+    </linearGradient>
+    <linearGradient id="sf" x1="386" y1="185" x2="637" y2="438" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8D86FF"/>
+      <stop offset="1" stop-color="#40D8C3"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="627" rx="28" fill="url(#bg)"/>
+  <circle cx="1015" cy="138" r="205" fill="#6757EB" fill-opacity=".11"/>
+  <circle cx="1022" cy="136" r="137" stroke="#8D86FF" stroke-opacity=".17"/>
+  <circle cx="1022" cy="136" r="88" stroke="#40D8C3" stroke-opacity=".2"/>
+  <path d="M626 240H513a54 54 0 0 0 0 108h32a54 54 0 0 1 0 108H434" stroke="url(#sf)" stroke-width="28" stroke-linecap="round"/>
+  <path d="M434 240h36m102 216h36" stroke="url(#sf)" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="434" cy="240" r="21" fill="#8D86FF"/>
+  <circle cx="626" cy="456" r="21" fill="#40D8C3"/>
+  <circle cx="626" cy="240" r="21" fill="#8D86FF"/>
+  <circle cx="434" cy="456" r="21" fill="#40D8C3"/>
+  <text x="690" y="324" fill="#F6F7FF" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="61" font-weight="750" letter-spacing="-2.3">SkillForge AI</text>
+  <text x="694" y="375" fill="#B6C0D8" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="22" font-weight="650" letter-spacing="5">AI TALENT INTELLIGENCE</text>
+  <path d="M704 407h312" stroke="#40D8C3" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <text x="704" y="452" fill="#E0E6F3" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="450">Skills to opportunity. Talent to teams.</text>
+  <text x="85" y="551" fill="#8F9BB5" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="600" letter-spacing="3">INTELLIGENT MATCHING · HUMAN-CENTERED HIRING</text>
+</svg>

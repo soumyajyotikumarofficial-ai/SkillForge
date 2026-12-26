@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillForge - Recruiter Dashboard</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skillforge-favicon.svg">
     <style>
         :root {
             --primary: #4f46e5;
@@ -83,12 +84,15 @@
 
         @media(max-width: 960px) { .content-grid { grid-template-columns: 1fr; } }
     </style>
+    <link rel="stylesheet" href="./src/brand.css">
+    <script type="module" src="./src/theme.js"></script>
 </head>
 <body>
     <nav class="navbar">
-        <h1>🎯 SkillForge <span style="font-size: 14px; font-weight: 500; opacity: 0.85;">Recruiter</span></h1>
+        <h1><img class="sf-logo" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"><span style="font-size: 14px; font-weight: 500; opacity: 0.85;">Recruiter</span></h1>
         <div class="user-profile">
             <span id="navUsername">Recruiter</span>
+            <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
             <button class="logout-btn" onclick="handleLogout()">Logout</button>
         </div>
     </nav>
@@ -162,6 +166,14 @@
 
         <div class="panel" id="candidatesPanel" style="display: none;">
             <h3 id="candidatesPanelTitle">Ranked Candidates</h3>
+            <p class="candidate-compare-hint">Compare up to two candidates against the same role requirements.</p>
+            <section class="candidate-compare-panel" id="candidateComparePanel" aria-label="Candidate comparison" hidden>
+                <div class="candidate-compare-heading">
+                    <h4>Side-by-side comparison</h4>
+                    <button type="button" class="secondary-btn" id="clearCandidateComparison">Clear selection</button>
+                </div>
+                <div id="candidateComparison"></div>
+            </section>
             <div id="candidatesList"></div>
         </div>
     </div>
@@ -298,13 +310,14 @@
                 card.innerHTML = `
                     <div class="job-card-header">
                         <div>
-                            <h4>${job.roleTitle}</h4>
-                            <p>🏢 ${job.companyName}</p>
+                            <h4>${escapeHtml(job.roleTitle)}</h4>
+                            <p>🏢 ${escapeHtml(job.companyName)}</p>
                         </div>
-                        <button class="secondary-btn" onclick="viewCandidates(${job.id}, '${(job.roleTitle || '').replace(/'/g, "\\'")}')">View Candidates</button>
+                        <button class="secondary-btn view-candidates-btn" type="button">View Candidates</button>
                     </div>
                     <div class="job-card-meta">Posted ${createdAt}</div>
                 `;
+                card.querySelector('.view-candidates-btn').addEventListener('click', () => viewCandidates(Number(job.id), String(job.roleTitle || 'Role')));
                 jobsList.appendChild(card);
             });
         }
@@ -355,7 +368,10 @@
 
                 if (response.ok) {
                     const banner = document.getElementById('jobSuccessBanner');
-                    banner.innerHTML = `<strong>Job posted successfully!</strong><br>${data.companyDescription}`;
+                    banner.replaceChildren();
+                    const confirmation = document.createElement('strong');
+                    confirmation.textContent = 'Job posted successfully!';
+                    banner.append(confirmation, document.createElement('br'), document.createTextNode(data.companyDescription || ''));
                     banner.classList.add('show');
                     document.getElementById('jobPostForm').reset();
                     document.getElementById('jobCompanyName').value = companyName;
@@ -375,6 +391,8 @@
         async function viewCandidates(jobId, roleTitle) {
             const panel = document.getElementById('candidatesPanel');
             const list = document.getElementById('candidatesList');
+            comparisonCandidates = [];
+            renderCandidateComparison();
             document.getElementById('candidatesPanelTitle').textContent = `Ranked Candidates - ${roleTitle}`;
             panel.style.display = 'block';
             list.innerHTML = '<div class="empty-state">Loading AI-ranked candidates...</div>';
@@ -384,9 +402,17 @@
                 const response = await fetchWithFallback(`/recruiter/jobs/${jobId}/candidates`, { method: 'GET', headers: authHeaders() });
                 if (handleAuthFailure(response)) return;
                 const candidates = await parseJsonSafe(response);
-                renderCandidates(jobId, response.ok ? candidates : []);
+                if (!response.ok) {
+                    list.textContent = candidates.error || `Could not load candidates (status ${response.status}).`;
+                    return;
+                }
+                if (!Array.isArray(candidates)) {
+                    list.textContent = 'The candidate response was not in the expected format.';
+                    return;
+                }
+                renderCandidates(jobId, candidates);
             } catch (error) {
-                list.innerHTML = `<div class="empty-state">Could not load candidates: ${error.message}</div>`;
+                list.textContent = `Could not load candidates: ${error.message}`;
             }
         }
 
@@ -400,30 +426,105 @@
             }
 
             candidates.forEach(candidate => {
-                const score = candidate.matchScore ?? 0;
+                const score = Math.max(0, Math.min(100, Number(candidate.matchScore) || 0));
+                const candidateId = Number(candidate.candidateId);
+                const matchedSkills = Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : [];
+                const missingSkills = Array.isArray(candidate.missingSkills) ? candidate.missingSkills : [];
+                if (!Number.isSafeInteger(candidateId) || candidateId < 1) {
+                    console.error('A candidate match had an invalid candidate identifier.');
+                    return;
+                }
                 let badgeClass = 'match-low';
                 if (score >= 70) badgeClass = 'match-high';
                 else if (score >= 40) badgeClass = 'match-mid';
 
                 const card = document.createElement('div');
                 card.className = 'candidate-card';
-                card.id = `candidate-card-${candidate.candidateId}`;
+                card.id = `candidate-card-${candidateId}`;
                 card.innerHTML = `
                     <div class="candidate-card-header">
-                        <h4>${candidate.name || 'Candidate #' + candidate.candidateId}</h4>
+                        <h4>${escapeHtml(candidate.name || 'Candidate #' + candidateId)}</h4>
                         <span class="match-badge ${badgeClass}">${score}% Match</span>
                     </div>
-                    <div class="candidate-meta">🎓 ${candidate.highestQualification || 'Not specified'} &middot; ⏱ ${candidate.yearsOfExperience || 'Not specified'}</div>
+                    <div class="candidate-meta">🎓 ${escapeHtml(candidate.highestQualification || 'Not specified')} &middot; ⏱ ${escapeHtml(candidate.yearsOfExperience || 'Not specified')}</div>
                     <div class="candidate-skills">
-                        <div><span class="txt-success">✓ Matched:</span> ${(candidate.matchedSkills || []).join(', ') || 'None'}</div>
-                        <div><span class="txt-danger">✗ Missing:</span> ${(candidate.missingSkills || []).join(', ') || 'None'}</div>
+                        <div><span class="txt-success">✓ Matched:</span> ${escapeHtml(matchedSkills.join(', ') || 'None')}</div>
+                        <div><span class="txt-danger">✗ Missing:</span> ${escapeHtml(missingSkills.join(', ') || 'None')}</div>
                     </div>
-                    <div class="candidate-explanation">${candidate.explanation || ''}</div>
-                    <button class="secondary-btn" onclick="selectCandidate(${jobId}, ${candidate.candidateId})">Select Candidate</button>
-                    <div id="contact-${candidate.candidateId}"></div>
+                    <div class="candidate-explanation">${escapeHtml(candidate.explanation || '')}</div>
+                    <div class="candidate-actions">
+                        <button class="secondary-btn compare-candidate-btn" type="button" aria-pressed="false">Compare</button>
+                        <button class="secondary-btn select-candidate-btn" type="button">Select Candidate</button>
+                    </div>
+                    <div id="contact-${candidateId}"></div>
                 `;
+                const compareButton = card.querySelector('.compare-candidate-btn');
+                compareButton.addEventListener('click', () => toggleCandidateComparison(candidate, compareButton));
+                card.querySelector('.select-candidate-btn').addEventListener('click', () => selectCandidate(Number(jobId), candidateId));
                 list.appendChild(card);
             });
+        }
+
+        let comparisonCandidates = [];
+
+        function toggleCandidateComparison(candidate, button) {
+            const index = comparisonCandidates.findIndex(item => item.candidateId === candidate.candidateId);
+            if (index >= 0) {
+                comparisonCandidates.splice(index, 1);
+                button.setAttribute('aria-pressed', 'false');
+                button.textContent = 'Compare';
+            } else if (comparisonCandidates.length < 2) {
+                comparisonCandidates.push(candidate);
+                button.setAttribute('aria-pressed', 'true');
+                button.textContent = 'Selected';
+            } else {
+                return;
+            }
+            renderCandidateComparison();
+        }
+
+        function renderCandidateComparison() {
+            const panel = document.getElementById('candidateComparePanel');
+            const container = document.getElementById('candidateComparison');
+            panel.hidden = comparisonCandidates.length === 0;
+            document.querySelectorAll('.compare-candidate-btn').forEach(button => {
+                const card = button.closest('.candidate-card');
+                const selected = comparisonCandidates.some(candidate => card.id === `candidate-card-${candidate.candidateId}`);
+                button.setAttribute('aria-pressed', String(selected));
+                button.textContent = selected ? 'Selected' : 'Compare';
+                button.disabled = comparisonCandidates.length === 2 && !selected;
+            });
+            if (!comparisonCandidates.length) {
+                container.replaceChildren();
+                return;
+            }
+
+            const rows = [
+                ['Match score', candidate => `${Math.max(0, Math.min(100, Number(candidate.matchScore) || 0))}%`],
+                ['Experience', candidate => candidate.yearsOfExperience || 'Not specified'],
+                ['Qualification', candidate => candidate.highestQualification || 'Not specified'],
+                ['Matched skills', candidate => (Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : []).join(', ') || 'None'],
+                ['Missing skills', candidate => (Array.isArray(candidate.missingSkills) ? candidate.missingSkills : []).join(', ') || 'None'],
+                ['Match insight', candidate => candidate.explanation || 'No explanation provided']
+            ];
+            const table = document.createElement('table');
+            table.className = 'candidate-comparison-table';
+            table.innerHTML = `<thead><tr><th scope="col">Requirement</th>${comparisonCandidates.map(candidate => `<th scope="col">${escapeHtml(candidate.name || `Candidate #${candidate.candidateId}`)}</th>`).join('')}${comparisonCandidates.length === 1 ? '<th scope="col">Select one more</th>' : ''}</tr></thead><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th>${comparisonCandidates.map(candidate => `<td>${escapeHtml(value(candidate))}</td>`).join('')}${comparisonCandidates.length === 1 ? '<td class="comparison-placeholder">Choose a second candidate to compare</td>' : ''}</tr>`).join('')}</tbody>`;
+            const scrollContainer = document.createElement('div');
+            scrollContainer.className = 'candidate-comparison-scroll';
+            scrollContainer.append(table);
+            container.replaceChildren(scrollContainer);
+        }
+
+        document.getElementById('clearCandidateComparison').addEventListener('click', () => {
+            comparisonCandidates = [];
+            renderCandidateComparison();
+        });
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[character]);
         }
 
         async function selectCandidate(jobId, candidateId) {
@@ -442,16 +543,22 @@
                     contactDiv.innerHTML = `
                         <div class="contact-reveal">
                             <strong>Contact revealed:</strong><br>
-                            📧 ${data.email || 'Not provided'}<br>
-                            📞 ${data.phone || 'Not provided'}<br>
+                            📧 ${escapeHtml(data.email || 'Not provided')}<br>
+                            📞 ${escapeHtml(data.phone || 'Not provided')}<br>
                             ${data.emailSent ? '✅ Shortlist email sent.' : '⚠️ Shortlist email not sent (SMTP not configured or delivery failed).'}
                         </div>
                     `;
                 } else {
-                    contactDiv.innerHTML = `<div class="candidate-meta">Error: ${data.error || 'Selection failed.'}</div>`;
+                    const errorMessage = document.createElement('div');
+                    errorMessage.className = 'candidate-meta';
+                    errorMessage.textContent = `Error: ${data.error || 'Selection failed.'}`;
+                    contactDiv.replaceChildren(errorMessage);
                 }
             } catch (error) {
-                contactDiv.innerHTML = `<div class="candidate-meta">Network error: ${error.message}</div>`;
+                const errorMessage = document.createElement('div');
+                errorMessage.className = 'candidate-meta';
+                errorMessage.textContent = `Network error: ${error.message}`;
+                contactDiv.replaceChildren(errorMessage);
             }
         }
     </script>

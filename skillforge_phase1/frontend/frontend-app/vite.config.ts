@@ -4,7 +4,13 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-    cors: true
+    cors: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:10000',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     outDir: 'dist',
@@ -17,6 +23,7 @@ export default defineConfig({
       },
       input: {
         index: 'index.html',
+        landing: 'landing.html',
         login: 'login.html',
         candidateDashboard: 'candidate-dashboard.html',
         recruiterDashboard: 'recruiter-dashboard.html',

@@ -8,3 +8,6 @@
 /.idea/
 package-lock.json
 frontend/frontend-app/node_modules/
+.env
+.env.*
+!.env.example

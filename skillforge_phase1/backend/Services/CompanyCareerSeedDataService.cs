@@ -27,8 +27,47 @@ public class CompanyCareerSeedDataService
     {
         try
         {
-            var existingCompanies = await _context.CompanyCareers.Select(c => c.CompanyName).ToListAsync();
+            var existingCompanies = await _context.CompanyCareers.ToListAsync();
+            var existingNames = existingCompanies.Select(company => company.CompanyName).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var companiesToInsert = new List<CompanyCareer>();
+            var careersUpdated = false;
+
+            var officialCareersUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Google"] = "https://careers.google.com/",
+                ["Microsoft"] = "https://careers.microsoft.com/",
+                ["Amazon"] = "https://www.amazon.jobs/",
+                ["Meta"] = "https://www.metacareers.com/",
+                ["Apple"] = "https://jobs.apple.com/",
+                ["Netflix"] = "https://jobs.netflix.com/",
+                ["Razorpay"] = "https://razorpay.com/jobs/",
+                ["Zepto"] = "https://www.zeptonow.com/careers",
+                ["Swiggy"] = "https://careers.swiggy.com/",
+                ["Zomato"] = "https://www.zomato.com/careers",
+                ["Flipkart"] = "https://www.flipkartcareers.com/",
+                ["PhonePe"] = "https://www.phonepe.com/careers/",
+                ["CRED"] = "https://careers.cred.club/",
+                ["Meesho"] = "https://www.meesho.io/jobs",
+                ["Freshworks"] = "https://careers.freshworks.com/",
+                ["Zoho"] = "https://www.zoho.com/careers/",
+                ["Infosys"] = "https://career.infosys.com/",
+                ["Wipro"] = "https://careers.wipro.com/",
+                ["TCS"] = "https://www.tcs.com/careers",
+                ["HCL"] = "https://www.hcltech.com/careers",
+                ["Paytm"] = "https://jobs.paytm.com/",
+                ["Groww"] = "https://groww.in/careers",
+                ["Nykaa"] = "https://www.nykaa.com/careers",
+                ["Byju's"] = "https://byjus.com/careers/",
+                ["Ola"] = "https://www.olacabs.com/careers",
+                ["Rapido"] = "https://www.rapido.bike/careers",
+                ["Dunzo"] = "https://www.dunzo.com/careers",
+                ["Postman"] = "https://www.postman.com/company/careers/",
+                ["BrowserStack"] = "https://www.browserstack.com/careers",
+                ["Chargebee"] = "https://www.chargebee.com/careers/",
+                ["Stripe"] = "https://stripe.com/jobs",
+                ["GitHub"] = "https://github.careers/",
+                ["Figma"] = "https://www.figma.com/careers/"
+            };
 
             var companies = new List<(string name, string domain, string industry, string hq, bool scrapeSupported)>
             {
@@ -84,16 +123,25 @@ public class CompanyCareerSeedDataService
 
             foreach (var (name, domain, industry, hq, scrapeSupported) in companies)
             {
-                // Skip if already exists
-                if (existingCompanies.Contains(name))
+                var careersUrl = officialCareersUrls.GetValueOrDefault(name, $"https://{domain}/careers");
+                var existingCompany = existingCompanies.FirstOrDefault(company => company.CompanyName.Equals(name, StringComparison.OrdinalIgnoreCase));
+                if (existingCompany != null)
+                {
+                    if (!string.Equals(existingCompany.CareersUrl, careersUrl, StringComparison.OrdinalIgnoreCase))
+                    {
+                        existingCompany.CareersUrl = careersUrl;
+                        existingCompany.UpdatedAt = DateTime.UtcNow;
+                        careersUpdated = true;
+                    }
                     continue;
+                }
 
                 var company = new CompanyCareer
                 {
                     CompanyName = name,
                     Industry = industry,
                     Headquarters = hq,
-                    CareersUrl = $"https://careers.{domain}",
+                    CareersUrl = careersUrl,
                     LogoUrl = $"https://logo.clearbit.com/{domain}",
                     ScrapeSupported = scrapeSupported,
                     CreatedAt = DateTime.UtcNow,
@@ -103,11 +151,14 @@ public class CompanyCareerSeedDataService
                 companiesToInsert.Add(company);
             }
 
-            if (companiesToInsert.Any())
+            if (companiesToInsert.Any() || careersUpdated)
             {
-                await _context.CompanyCareers.AddRangeAsync(companiesToInsert);
+                if (companiesToInsert.Count > 0)
+                {
+                    await _context.CompanyCareers.AddRangeAsync(companiesToInsert);
+                }
                 await _context.SaveChangesAsync();
-                _logger.LogInformation($"Seeded {companiesToInsert.Count} new company careers");
+                _logger.LogInformation("Seeded {Count} new career pages and refreshed existing career URLs", companiesToInsert.Count);
             }
             else
             {

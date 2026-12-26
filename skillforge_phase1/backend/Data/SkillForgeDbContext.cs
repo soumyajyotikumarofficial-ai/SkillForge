@@ -14,6 +14,7 @@ public class SkillForgeDbContext : DbContext
     }
 
     public DbSet<User> Users { get; set; }
+    public DbSet<AccountCredential> AccountCredentials { get; set; }
     public DbSet<Candidate> Candidates { get; set; }
     public DbSet<CandidateResume> CandidateResumes { get; set; }
     public DbSet<CandidateSkill> CandidateSkills { get; set; }
@@ -50,9 +51,36 @@ public class SkillForgeDbContext : DbContext
             .HasForeignKey(c => c.UserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<AccountCredential>()
+            .HasKey(c => c.Id);
+
+        modelBuilder.Entity<AccountCredential>()
+            .HasIndex(c => c.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<AccountCredential>()
+            .HasIndex(c => c.Username)
+            .IsUnique();
+
+        modelBuilder.Entity<AccountCredential>()
+            .HasOne(c => c.CandidateProfile)
+            .WithOne(c => c.Credential)
+            .HasForeignKey<Candidate>(c => c.CredentialId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<AccountCredential>()
+            .HasOne(c => c.RecruiterProfile)
+            .WithOne(r => r.Credential)
+            .HasForeignKey<Recruiter>(r => r.CredentialId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         // ===== CANDIDATE CONFIGURATION =====
         modelBuilder.Entity<Candidate>()
             .HasKey(c => c.CandidateId);
+
+        modelBuilder.Entity<Candidate>()
+            .HasIndex(c => c.CredentialId)
+            .IsUnique();
 
         modelBuilder.Entity<Candidate>()
             .HasIndex(c => c.ActiveResumeId);
@@ -120,6 +148,10 @@ public class SkillForgeDbContext : DbContext
 
         modelBuilder.Entity<Recruiter>()
             .HasKey(r => r.Id);
+
+        modelBuilder.Entity<Recruiter>()
+            .HasIndex(r => r.CredentialId)
+            .IsUnique();
 
         modelBuilder.Entity<Recruiter>()
             .HasIndex(r => r.Email)

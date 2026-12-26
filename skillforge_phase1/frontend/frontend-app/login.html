@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillForge - Login & Registration</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skillforge-favicon.svg">
     <style>
         * {
             margin: 0;
@@ -137,12 +139,28 @@
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
         }
 
-        .hiring-mode-selection.show { display: block; }
+        .hiring-mode-selection.show {
+            display: block;
+        }
 
-        .hiring-mode-selection h2 { color: #333; margin-bottom: 10px; text-align: center; font-size: 24px; }
-        .hiring-mode-selection p { color: #666; text-align: center; margin-bottom: 25px; font-size: 14px; }
+        .hiring-mode-selection h2 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+            font-size: 24px;
+        }
 
-        .hiring-mode-buttons { display: grid; gap: 15px; }
+        .hiring-mode-selection p {
+            color: #666;
+            text-align: center;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+
+        .hiring-mode-buttons {
+            display: grid;
+            gap: 15px;
+        }
 
         .hiring-mode-btn {
             padding: 20px;
@@ -154,9 +172,22 @@
             transition: border-color 0.2s, background 0.2s;
         }
 
-        .hiring-mode-btn:hover { border-color: #667eea; background: #f9f9ff; }
-        .hiring-mode-btn strong { display: block; color: #333; font-size: 16px; margin-bottom: 5px; }
-        .hiring-mode-btn span { color: #777; font-size: 13px; }
+        .hiring-mode-btn:hover {
+            border-color: #667eea;
+            background: #f9f9ff;
+        }
+
+        .hiring-mode-btn strong {
+            display: block;
+            color: #333;
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+
+        .hiring-mode-btn span {
+            color: #777;
+            font-size: 13px;
+        }
 
         /* Auth Form */
         .auth-form {
@@ -318,8 +349,13 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
         }
 
         @media (max-width: 600px) {
@@ -331,12 +367,124 @@
                 font-size: 28px;
             }
         }
+
+        :root {
+            --ink: #171923;
+            --muted: #697080;
+            --line: #e1e4eb;
+            --paper: #f4f5f8;
+        }
+
+        body {
+            font-family: Inter, "Segoe UI", sans-serif;
+            background: var(--paper);
+            color: var(--ink);
+        }
+
+        .logo-section {
+            color: var(--ink);
+            margin-bottom: 28px;
+        }
+
+        .logo-section h1 {
+            font-size: 32px;
+        }
+
+        .logo-section p {
+            color: var(--muted);
+            opacity: 1;
+        }
+
+        .role-selection,
+        .hiring-mode-selection,
+        .auth-form {
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            box-shadow: 0 12px 40px rgba(23, 25, 35, 0.07);
+        }
+
+        .role-selection h2,
+        .hiring-mode-selection h2,
+        .form-header h2 {
+            color: var(--ink);
+        }
+
+        .role-btn {
+            border-color: var(--line);
+            border-radius: 8px;
+            color: var(--ink);
+        }
+
+        .role-btn:hover,
+        .role-btn.active {
+            border-color: var(--ink);
+            background: #f1f2f5;
+            color: var(--ink);
+        }
+
+        .role-btn .icon {
+            filter: grayscale(1);
+        }
+
+        .role-action-btn {
+            background: var(--ink);
+            border-radius: 7px;
+        }
+
+        .role-action-btn:hover {
+            background: #30323c;
+            transform: none;
+        }
+
+        .hiring-mode-btn {
+            border-color: var(--line);
+            border-radius: 8px;
+        }
+
+        .hiring-mode-btn:hover {
+            border-color: var(--ink);
+            background: #f7f8fa;
+        }
+
+        .form-header button {
+            color: var(--ink);
+        }
+
+        .form-header .role-badge {
+            background: #f1f2f5;
+            color: var(--ink);
+            border-radius: 5px;
+        }
+
+        .form-group input {
+            border-color: var(--line);
+            border-radius: 6px;
+        }
+
+        .form-group input:focus {
+            border-color: var(--ink);
+            box-shadow: 0 0 0 3px rgba(23, 25, 35, 0.08);
+        }
+
+        .success-message {
+            background: #f1f2f5;
+            color: var(--ink);
+            border: 1px solid var(--line);
+        }
+
+        a {
+            color: var(--ink);
+        }
     </style>
+    <link rel="stylesheet" href="./src/brand.css">
+    <script type="module" src="./src/theme.js"></script>
 </head>
+
 <body>
+    <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
     <div class="container">
         <div class="logo-section">
-            <h1>🎯 SkillForge</h1>
+            <img class="sf-logo" src="./assets/skillforge-logo.svg" data-theme-logo data-light-src="./assets/skillforge-logo.svg" data-dark-src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI">
             <p>AI-Powered Job Matching Platform</p>
         </div>
 
@@ -390,11 +538,13 @@
 
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" required>
+                    <input type="password" id="loginPassword" placeholder="Enter your password"
+                        autocomplete="current-password" required>
                     <div class="error-message" id="loginPasswordError"></div>
                 </div>
 
-                <label style="display: flex; align-items: center; gap: 8px; color: #666; font-size: 13px; margin: -8px 0 20px;">
+                <label
+                    style="display: flex; align-items: center; gap: 8px; color: #666; font-size: 13px; margin: -8px 0 20px;">
                     <input type="checkbox" id="rememberEmail" style="width: auto;"> Remember my email on this device
                 </label>
 
@@ -466,9 +616,8 @@
     </div>
 
     <script>
-        // ✅ DYNAMIC PORT RESOLUTION: Fallback safely if backend runs on .NET standard ports
-        const BACKEND_PORTS = ['5123', '7123', '5000'];
-        let API_URL = 'http://localhost:5123/api'; // Primary target
+        const BACKEND_PORTS = ['10000'];
+        let API_URL = 'http://localhost:10000';
 
         let selectedRole = null;
 
@@ -556,8 +705,8 @@
         }
 
         function clearFormFieldsOnly() {
-             document.getElementById('loginUsername').value = "";
-             document.getElementById('loginPassword').value = "";
+            document.getElementById('loginUsername').value = "";
+            document.getElementById('loginPassword').value = "";
         }
 
         function clearErrors() {
@@ -567,21 +716,18 @@
 
         // ========== API CALL HELPER WITH RE-TRY ENGINE ==========
         async function fetchWithFallback(endpoint, options, attempt = 0) {
-            const currentUrl = `http://localhost:${BACKEND_PORTS[attempt]}/api${endpoint}`;
+            const currentUrl = `${API_URL}${endpoint}`;
             console.log(`Routing execution pipeline to target node: ${currentUrl}`);
 
             try {
-                // Any HTTP response (even 4xx/5xx) means this port is reachable - let the caller handle status codes.
                 const response = await fetch(currentUrl, options);
-                API_URL = `http://localhost:${BACKEND_PORTS[attempt]}/api`;
                 return response;
             } catch (error) {
-                // Only a genuine fetch rejection (connection refused, DNS, etc.) means this port is down.
-                console.warn(`Port mapping deployment down at index ${attempt} (Port: ${BACKEND_PORTS[attempt]}). Error: ${error.message}`);
+                console.warn(`Backend target unavailable at ${currentUrl}. Error: ${error.message}`);
                 if (attempt + 1 < BACKEND_PORTS.length) {
                     return await fetchWithFallback(endpoint, options, attempt + 1);
                 }
-                throw new Error("No active web service listening on configured system ports (5123, 7123, 5000). Verify backend logic is running.");
+                throw new Error("The SkillForge backend is not responding on http://localhost:10000. Please start the API server.");
             }
         }
 
@@ -615,7 +761,7 @@
                 console.log('Logging in user tracking metric:', username);
                 // Route to the correct backend auth controller for the selected role -
                 // recruiters live in a separate table/endpoint from candidates.
-                const loginEndpoint = selectedRole === 'recruiter' ? '/recruiter/auth/login' : '/Auth/login';
+                const loginEndpoint = selectedRole === 'recruiter' ? '/api/recruiter/auth/login' : '/api/Auth/login';
                 const response = await fetchWithFallback(loginEndpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -639,14 +785,14 @@
                     }
                     // Save token & profile info
                     localStorage.setItem('token', data.token);
-                    localStorage.setItem('username', selectedRole === 'recruiter' ? (data.fullName || username) : username);
+                    localStorage.setItem('username', selectedRole === 'recruiter' ? (data.fullName || username) : (data.username || username));
                     localStorage.setItem('role', selectedRole);
                     if (selectedRole === 'recruiter') {
                         localStorage.setItem('companyName', data.companyName || '');
                     }
 
                     console.log('Login successful, routing document reference...');
-                    
+
                     if (selectedRole === 'candidate') {
                         window.location.href = '/candidate-dashboard.html';
                     } else {
@@ -711,7 +857,7 @@
             try {
                 console.log('Registering user data footprint:', username, email, selectedRole);
                 const isRecruiter = selectedRole === 'recruiter';
-                const registerEndpoint = isRecruiter ? '/recruiter/auth/register' : '/Auth/register';
+                const registerEndpoint = isRecruiter ? '/api/recruiter/auth/register' : '/api/Auth/register';
                 const registerPayload = isRecruiter
                     ? { fullName: username, email, password, companyName, designation, phoneNumber }
                     : { name: username, email, password, role: 'Candidate' };
@@ -732,7 +878,7 @@
 
                 if (response.ok) {
                     // Registration endpoints don't return a JWT - log in immediately to obtain a real one.
-                    const loginEndpoint = isRecruiter ? '/recruiter/auth/login' : '/Auth/login';
+                    const loginEndpoint = isRecruiter ? '/api/recruiter/auth/login' : '/api/Auth/login';
                     const loginResponse = await fetchWithFallback(loginEndpoint, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -745,14 +891,14 @@
                     }
 
                     localStorage.setItem('token', loginData.token);
-                    localStorage.setItem('username', isRecruiter ? (loginData.fullName || username) : username);
+                    localStorage.setItem('username', isRecruiter ? (loginData.fullName || username) : (loginData.username || username));
                     localStorage.setItem('role', selectedRole);
                     if (isRecruiter) {
                         localStorage.setItem('companyName', loginData.companyName || companyName);
                     }
 
                     console.log('Registration complete. Loading user identity profile...');
-                    
+
                     if (selectedRole === 'candidate') {
                         window.location.href = '/candidate-dashboard.html';
                     } else {
@@ -805,4 +951,5 @@
         console.log('Active UI Login page module initialization finalized.');
     </script>
 </body>
+
 </html>

@@ -26,8 +26,8 @@ public class CandidateController : ControllerBase
     private readonly ILogger<CandidateController> _logger;
 
     public CandidateController(
-        SkillForgeDbContext dbContext, 
-        AIService aiService, 
+        SkillForgeDbContext dbContext,
+        AIService aiService,
         ILogger<CandidateController> logger)
     {
         _dbContext = dbContext;
@@ -35,6 +35,7 @@ public class CandidateController : ControllerBase
         _logger = logger;
     }
 
+    [Authorize]
     [HttpPost("upload-resume")]
     public async Task<IActionResult> AnalyzeResume(
         IFormFile file,
@@ -66,7 +67,7 @@ public class CandidateController : ControllerBase
 
         // 1. Invoke the service and receive the strongly-typed analysis object directly
         var analysisResult = await _aiService.ProcessAndAnalyzeResumeAsync(file, preferences);
-        
+
         if (analysisResult == null || analysisResult.Candidate == null)
         {
             _logger.LogError("AI Service processing completely failed or returned a null candidate hierarchy.");
@@ -85,68 +86,29 @@ public class CandidateController : ControllerBase
             int score = analysisResult.Score;
             string summary = analysisResult.Summary ?? "";
 
-            var candidate = await _dbContext.Candidates
-                .Include(c => c.Skills)
-                .FirstOrDefaultAsync(c => c.Name == name && c.Phone == phone);
-
-            if (candidate != null)
-            {
-                _logger.LogInformation("Updating existing candidate record ID: {Id}", candidate.CandidateId);
-                candidate.Email = email;
-                candidate.Location = location;
-                candidate.HighestQualification = qualification;
-                candidate.YearsOfExperience = experience;
-                candidate.ResumeScore = score;
-                candidate.Summary = summary;
-                candidate.UpdatedAt = DateTime.UtcNow;
-
-                _dbContext.CandidateSkills.RemoveRange(candidate.Skills);
-                candidate.Skills.Clear();
-            }
-            else
-            {
-                _logger.LogInformation("Creating new candidate instance entry in database: {Name}", name);
-                candidate = new Candidate
-                {
-                    UserId = 1,
-                    Name = name,
-                    Email = email,
-                    Phone = phone,
-                    Location = location,
-                    HighestQualification = qualification,
-                    YearsOfExperience = experience,
-                    ResumeScore = score,
-                    Summary = summary,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-                _dbContext.Candidates.Add(candidate);
-            }
+            var candidate = await GetOrCreateCandidateForCurrentUserAsync();
+            candidate.Name = string.IsNullOrWhiteSpace(name) ? candidate.Name : name;
+            candidate.FullName = string.IsNullOrWhiteSpace(name) ? candidate.FullName : name;
+            candidate.Email = string.IsNullOrWhiteSpace(email) ? candidate.Email : email;
+            candidate.Phone = phone;
+            candidate.Location = location;
+            candidate.HighestQualification = qualification;
+            candidate.YearsOfExperience = experience;
+            candidate.ResumeScore = score;
+            candidate.Summary = summary;
+            candidate.UpdatedAt = DateTime.UtcNow;
+            var localSkillNames = (analysisResult.Skills ?? new List<string>())
+                .Where(skill => !string.IsNullOrWhiteSpace(skill))
+                .Select(skill => skill.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            candidate.SetSkillsFromList(localSkillNames);
+            await SyncAggregatedCandidateSkillRowAsync(candidate);
 
             await _dbContext.SaveChangesAsync();
 
-            // 3. Process skills directly out of the strongly-typed array collection
-            var localSkillNames = new List<string>();
-            if (analysisResult.Skills != null && analysisResult.Skills.Any())
-            {
-                foreach (var extractedSkillName in analysisResult.Skills)
-                {
-                    if (!string.IsNullOrWhiteSpace(extractedSkillName))
-                    {
-                        string cleanName = extractedSkillName.Trim();
-                        localSkillNames.Add(cleanName.ToLower());
-
-                        var cleanSkill = new CandidateSkill
-                        {
-                            CandidateId = candidate.CandidateId,
-                            SkillName = cleanName,
-                            Proficiency = 3
-                        };
-                        _dbContext.CandidateSkills.Add(cleanSkill);
-                    }
-                }
-                await _dbContext.SaveChangesAsync();
-            }
+            // 3. Use the normalized comma-separated profile skill list for matching.
+            localSkillNames = localSkillNames.Select(skill => skill.ToLowerInvariant()).ToList();
 
             // Resolve the target role query and location scope once so only matching DB jobs are surfaced.
             bool hasExplicitRole = preferences.HasRoleAspiration;
@@ -195,8 +157,8 @@ public class CandidateController : ControllerBase
                     .Where(s => !normalizedCandidateSkills.Contains(s.ToLower(), StringComparer.OrdinalIgnoreCase))
                     .ToList();
 
-                int calculatedMatchScore = requiredSkills.Count > 0 
-                    ? (int)Math.Round((double)matched.Count / requiredSkills.Count * 100) 
+                int calculatedMatchScore = requiredSkills.Count > 0
+                    ? (int)Math.Round((double)matched.Count / requiredSkills.Count * 100)
                     : 0;
 
                 if (calculatedMatchScore == 0 && (job.Title.ToLower().Contains("developer") || job.Title.ToLower().Contains("engineer") || job.Title.ToLower().Contains("analyst")))
@@ -235,13 +197,15 @@ public class CandidateController : ControllerBase
                 .Where(jm => jm.CandidateId == candidate.CandidateId)
                 .ToListAsync();
 
-            var allMatchedJobs = currentOpenJobs.Select(job => {
+            var allMatchedJobs = currentOpenJobs.Select(job =>
+            {
                 var matchRecord = matchesUpdated.FirstOrDefault(m => m.JobId == job.JobId);
                 int currentScore = matchRecord?.MatchScore ?? 35;
-         
+
                 string explanation = "Low match. Noticeable alignment variations relative to the target tool framework configuration details.";
                 if (currentScore >= 80) explanation = "Excellent match! Strong alignment with your core technical expertise, satisfying critical requirements.";
-                else if (currentScore >= 40) {
+                else if (currentScore >= 40)
+                {
                     var parts = (matchRecord?.MissingSkills ?? "NONE").Split(", ");
                     explanation = $"Good match. Solid foundational architecture profile alignment, but you need to bridge the gap regarding: {parts.FirstOrDefault()}.";
                 }
@@ -303,19 +267,18 @@ public class CandidateController : ControllerBase
     /// </summary>
     private async Task<Candidate> GetOrCreateCandidateForCurrentUserAsync()
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdClaim, out var userId))
+        var credentialIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(credentialIdClaim, out var credentialId))
         {
             throw new UnauthorizedAccessException("Missing or invalid user identity.");
         }
 
-        var candidate = await _dbContext.Candidates.FirstOrDefaultAsync(c => c.UserId == userId);
+        var candidate = await _dbContext.Candidates.FirstOrDefaultAsync(c => c.CredentialId == credentialId);
         if (candidate == null)
         {
-            candidate = new Candidate { UserId = userId, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow };
-            _dbContext.Candidates.Add(candidate);
-            await _dbContext.SaveChangesAsync();
+            throw new UnauthorizedAccessException("No candidate profile is linked to this account.");
         }
+
         return candidate;
     }
 
@@ -387,21 +350,32 @@ public class CandidateController : ControllerBase
             UpdatedAt = DateTime.UtcNow
         };
 
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
         try
         {
             _dbContext.CandidateResumes.Add(resume);
             await _dbContext.SaveChangesAsync();
+
+            if (resume.IsActive)
+            {
+                candidate.ActiveResumeId = resume.CandidateResumeId;
+                ApplyResumeDetailsToCandidate(candidate, analysis.Candidate);
+                var skills = (analysis.Skills ?? new List<string>())
+                    .Where(skill => !string.IsNullOrWhiteSpace(skill))
+                    .Select(skill => skill.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                candidate.SetSkillsFromList(skills);
+                await SyncAggregatedCandidateSkillRowAsync(candidate);
+            }
+
+            await _dbContext.SaveChangesAsync();
+            await transaction.CommitAsync();
         }
         catch (DbUpdateException)
         {
+            await transaction.RollbackAsync();
             return BadRequest(new { error = "A resume with this file name already exists. Please rename your file or delete the previous version." });
-        }
-
-        if (resume.IsActive)
-        {
-            candidate.ActiveResumeId = resume.CandidateResumeId;
-            ApplyResumeDetailsToCandidate(candidate, analysis.Candidate);
-            await _dbContext.SaveChangesAsync();
         }
 
         return Ok(new ResumeUploadResponseDto
@@ -410,7 +384,7 @@ public class CandidateController : ControllerBase
             FileName = resume.FileName,
             Score = analysis.Score,
             Summary = analysis.Summary,
-            Skills = analysis.Skills,
+            Skills = analysis.Skills ?? new List<string>(),
             ResumeCount = existingResumes.Count + 1,
             IsActive = resume.IsActive
         });
@@ -701,6 +675,24 @@ public class CandidateController : ControllerBase
         candidate.UpdatedAt = DateTime.UtcNow;
     }
 
+    private async Task SyncAggregatedCandidateSkillRowAsync(Candidate candidate)
+    {
+        var existingRows = await _dbContext.CandidateSkills
+            .Where(skill => skill.CandidateId == candidate.CandidateId)
+            .ToListAsync();
+        _dbContext.CandidateSkills.RemoveRange(existingRows);
+
+        if (!string.IsNullOrWhiteSpace(candidate.SkillsList))
+        {
+            _dbContext.CandidateSkills.Add(new CandidateSkill
+            {
+                CandidateId = candidate.CandidateId,
+                SkillName = candidate.SkillsList,
+                Proficiency = 3
+            });
+        }
+    }
+
     private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     // Case-insensitive so this reads both the current camelCase-agnostic serialization and any legacy rows.
@@ -773,7 +765,7 @@ public class CandidateController : ControllerBase
                 discovered.Add(tech.Canonical);
             }
         }
-        
+
         if (!discovered.Any()) discovered.AddRange(new[] { ".NET", "C#", "SQL" });
         return discovered.Distinct().ToList();
     }

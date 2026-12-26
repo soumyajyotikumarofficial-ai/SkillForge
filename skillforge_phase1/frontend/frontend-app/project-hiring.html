@@ -1,115 +1,568 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SkillForge - Project Hiring</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/skillforge-favicon.svg">
     <style>
-        :root { --primary: #4f46e5; --primary-dark: #3730a3; --bg: #f8fafc; --text: #172033; --muted: #64748b; --border: #dbe3ef; --success: #047857; --danger: #b91c1c; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); }
-        header { background: #172033; color: white; padding: 18px 5%; display: flex; justify-content: space-between; align-items: center; }
-        header strong { font-size: 20px; }
-        header span { color: #cbd5e1; font-size: 14px; }
-        main { max-width: 980px; margin: 38px auto; padding: 0 22px; }
-        .intro { margin-bottom: 24px; }
-        h1 { margin: 0 0 8px; font-size: 30px; }
-        .intro p { margin: 0; color: var(--muted); }
-        .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-        .panel { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 26px; }
-        h2 { font-size: 18px; margin: 0 0 20px; }
-        .field { margin-bottom: 16px; }
-        label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
-        input, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 6px; font: inherit; color: var(--text); }
-        textarea { min-height: 130px; resize: vertical; }
-        input:focus, textarea:focus { outline: 2px solid #c7d2fe; border-color: var(--primary); }
-        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-        .checks { display: flex; gap: 18px; flex-wrap: wrap; }
-        .checks label { font-weight: 400; }
-        .checks input { width: auto; margin-right: 5px; }
-        button { border: 0; border-radius: 6px; padding: 12px 18px; font: inherit; font-weight: 700; cursor: pointer; }
-        .primary { width: 100%; background: var(--primary); color: white; }
-        .primary:hover { background: var(--primary-dark); }
-        .primary:disabled { background: #a5b4fc; cursor: wait; }
-        .message { display: none; padding: 12px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
-        .message.show { display: block; }
-        .message.error { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
-        .message.success { background: #ecfdf5; color: var(--success); border: 1px solid #a7f3d0; }
-        .summary { color: var(--muted); font-size: 14px; line-height: 1.6; }
-        .summary strong { color: var(--text); }
-        .plan-panel { display: none; }
-        .plan-panel.show { display: block; }
-        .plan-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-        .plan-header h2 { margin-bottom: 6px; }
-        .plan-meta { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
-        .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
-        table { width: 100%; border-collapse: collapse; min-width: 680px; }
-        th, td { padding: 13px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 14px; }
-        th { background: #f1f5f9; color: #475569; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
-        tr:last-child td { border-bottom: 0; }
-        .role-name { font-weight: 700; color: var(--text); }
-        .skill-list { display: flex; gap: 7px; flex-wrap: wrap; }
-        .skill-choice { display: inline-flex; align-items: center; gap: 5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 5px; background: white; color: #475569; font-size: 12px; }
-        .skill-choice input { width: auto; }
-        .decision { display: flex; gap: 10px; white-space: nowrap; }
-        .decision label { font-weight: 400; margin: 0; }
-        .decision input { width: auto; }
-        .bar-chart { display: grid; gap: 10px; margin: 20px 0; }
-        .bar-row { display: grid; grid-template-columns: 150px 1fr 30px; gap: 10px; align-items: center; font-size: 13px; }
-        .bar-track { height: 12px; border-radius: 3px; background: #e2e8f0; overflow: hidden; }
-        .bar-fill { height: 100%; background: var(--primary); }
-        .phase-list { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 20px; }
-        .phase { background: #eef2ff; color: #3730a3; padding: 7px 10px; border-radius: 5px; font-size: 13px; }
-        .plan-note { color: #475569; font-size: 14px; margin: 16px 0; }
-        .secondary { background: #e2e8f0; color: #334155; }
-        .logout { background: transparent; color: #cbd5e1; padding: 6px 0; }
-        @media (max-width: 760px) { .layout, .row { grid-template-columns: 1fr; } header { gap: 12px; align-items: flex-start; flex-direction: column; } }
+        :root {
+            --primary: #4f46e5;
+            --primary-dark: #3730a3;
+            --bg: #f8fafc;
+            --text: #172033;
+            --muted: #64748b;
+            --border: #dbe3ef;
+            --success: #047857;
+            --danger: #b91c1c;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        header {
+            background: #172033;
+            color: white;
+            padding: 18px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header strong {
+            font-size: 20px;
+        }
+
+        header span {
+            color: #cbd5e1;
+            font-size: 14px;
+        }
+
+        main {
+            max-width: 980px;
+            margin: 38px auto;
+            padding: 0 22px;
+        }
+
+        .intro {
+            margin-bottom: 24px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 30px;
+        }
+
+        .intro p {
+            margin: 0;
+            color: var(--muted);
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 24px;
+            align-items: start;
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 26px;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 0 0 20px;
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font: inherit;
+            color: var(--text);
+        }
+
+        textarea {
+            min-height: 130px;
+            resize: vertical;
+        }
+
+        input:focus,
+        textarea:focus {
+            outline: 2px solid #c7d2fe;
+            border-color: var(--primary);
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .checks {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+        }
+
+        .checks label {
+            font-weight: 400;
+        }
+
+        .checks input {
+            width: auto;
+            margin-right: 5px;
+        }
+
+        button {
+            border: 0;
+            border-radius: 6px;
+            padding: 12px 18px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .primary {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+        }
+
+        .primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .primary:disabled {
+            background: #a5b4fc;
+            cursor: wait;
+        }
+
+        .message {
+            display: none;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            font-size: 14px;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.error {
+            background: #fef2f2;
+            color: var(--danger);
+            border: 1px solid #fecaca;
+        }
+
+        .message.success {
+            background: #ecfdf5;
+            color: var(--success);
+            border: 1px solid #a7f3d0;
+        }
+
+        .summary {
+            color: var(--muted);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .summary strong {
+            color: var(--text);
+        }
+
+        .plan-panel {
+            display: none;
+        }
+
+        .plan-panel.show {
+            display: block;
+        }
+
+        .plan-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .plan-header h2 {
+            margin-bottom: 6px;
+        }
+
+        .plan-meta {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 0 0 18px;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 680px;
+        }
+
+        th,
+        td {
+            padding: 13px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            vertical-align: top;
+            font-size: 14px;
+        }
+
+        th {
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .role-name {
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .skill-list {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .skill-choice {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 8px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: white;
+            color: #475569;
+            font-size: 12px;
+        }
+
+        .skill-choice input {
+            width: auto;
+        }
+
+        .decision {
+            display: flex;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .decision label {
+            font-weight: 400;
+            margin: 0;
+        }
+
+        .decision input {
+            width: auto;
+        }
+
+        .bar-chart {
+            display: grid;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .bar-row {
+            display: grid;
+            grid-template-columns: 150px 1fr 30px;
+            gap: 10px;
+            align-items: center;
+            font-size: 13px;
+        }
+
+        .bar-track {
+            height: 12px;
+            border-radius: 3px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: var(--primary);
+        }
+
+        .phase-list {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 0 0 20px;
+        }
+
+        .phase {
+            background: #eef2ff;
+            color: #3730a3;
+            padding: 7px 10px;
+            border-radius: 5px;
+            font-size: 13px;
+        }
+
+        .plan-note {
+            color: #475569;
+            font-size: 14px;
+            margin: 16px 0;
+        }
+
+        .secondary {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .matches-panel {
+            display: none;
+            margin-top: 24px;
+        }
+
+        .matches-panel.show {
+            display: block;
+        }
+
+        .role-match-group {
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+            margin-top: 20px;
+        }
+
+        .role-match-heading {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: baseline;
+            flex-wrap: wrap;
+        }
+
+        .role-match-heading h3 {
+            margin: 0;
+            font-size: 17px;
+        }
+
+        .role-match-heading p {
+            margin: 4px 0 14px;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .candidate-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 12px;
+        }
+
+        .candidate-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            background: #fff;
+        }
+
+        .candidate-card h4 {
+            margin: 0 0 5px;
+            font-size: 15px;
+        }
+
+        .candidate-score {
+            font-weight: 700;
+        }
+
+        .candidate-facts {
+            margin: 10px 0;
+            color: var(--muted);
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .candidate-why {
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .candidate-skills {
+            font-size: 12px;
+            line-height: 1.5;
+            margin: 10px 0;
+        }
+
+        .select-candidate {
+            background: #171923;
+            color: white;
+            width: 100%;
+            border-radius: 6px;
+        }
+
+        .select-candidate:hover {
+            background: #30323c;
+        }
+
+        .logout {
+            background: transparent;
+            color: #cbd5e1;
+            padding: 6px 0;
+        }
+
+        @media (max-width: 760px) {
+
+            .layout,
+            .row {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                gap: 12px;
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
     </style>
+    <link rel="stylesheet" href="./src/brand.css">
+    <script type="module" src="./src/theme.js"></script>
 </head>
+
 <body>
     <header>
-        <strong>SkillForge / Project Hiring</strong>
-        <span id="recruiterName">Recruiter</span>
+        <strong><img class="sf-logo compact" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"><span class="project-hiring-label">Project Hiring</span></strong>
+        <div class="project-header-actions">
+            <span id="recruiterName">Recruiter</span>
+            <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
+        </div>
     </header>
     <main>
         <section class="intro">
             <h1>Plan the team for your project</h1>
-            <p>Project hiring uses the same company, role, skills, location, and compensation details as normal hiring, with a project description and deadline added.</p>
+            <p>Project hiring uses the same company, role, skills, location, and compensation details as normal hiring,
+                with a project description and deadline added.</p>
         </section>
         <div class="layout">
             <section class="panel">
                 <h2>Project intake</h2>
                 <div id="message" class="message"></div>
                 <form id="projectForm">
-                    <div class="field"><label for="companyName">Company name</label><input id="companyName" required></div>
-                    <div class="row"><div class="field"><label for="companyType">Company type</label><input id="companyType" placeholder="e.g. Startup, Enterprise, Fintech" required></div><div class="field"><label for="techStack">Tech stack, comma-separated</label><input id="techStack" placeholder="e.g. React, .NET, PostgreSQL, AWS" required></div></div>
-                    <div class="field"><label for="projectDescription">Project description</label><textarea id="projectDescription" placeholder="Describe the product, users, deliverables, and constraints." required></textarea></div>
-                    <div class="row">
-                        <div class="field"><label for="role">Primary role</label><input id="role" placeholder="e.g. Backend Engineer"></div>
-                        <div class="field"><label for="deadline">Project deadline</label><input id="deadline" type="date" required></div>
+                    <div class="field"><label for="companyName">Company name</label><input id="companyName" required>
                     </div>
-                    <div class="field"><label for="requiredSkills">Required skills, comma-separated</label><input id="requiredSkills" placeholder="e.g. C#, ASP.NET Core, PostgreSQL" required></div>
                     <div class="row">
-                        <div class="field"><label for="experience">Years of experience (optional)</label><input id="experience" placeholder="e.g. 3-5 years"></div>
-                        <div class="field"><label for="salary">Salary range (optional)</label><input id="salary" placeholder="e.g. 90000-120000"></div>
+                        <div class="field"><label for="companyType">Company type</label><input id="companyType"
+                                placeholder="e.g. Startup, Enterprise, Fintech" required></div>
+                        <div class="field"><label for="techStack">Tech stack, comma-separated</label><input
+                                id="techStack" placeholder="e.g. React, .NET, PostgreSQL, AWS" required></div>
                     </div>
-                    <div class="field"><label>Work modes</label><div class="checks"><label><input type="checkbox" name="workMode" value="WFH"> WFH</label><label><input type="checkbox" name="workMode" value="Hybrid"> Hybrid</label><label><input type="checkbox" name="workMode" value="WFO"> WFO</label></div></div>
-                    <div class="field"><label for="locations">Locations, comma-separated</label><input id="locations" placeholder="e.g. Bengaluru, Remote"></div>
+                    <div class="field"><label for="projectDescription">Project description</label><textarea
+                            id="projectDescription"
+                            placeholder="Describe the product, users, deliverables, and constraints."
+                            required></textarea></div>
+                    <div class="row">
+                        <div class="field"><label for="role">Primary role</label><input id="role"
+                                placeholder="e.g. Backend Engineer"></div>
+                        <div class="field"><label for="deadline">Project deadline</label><input id="deadline"
+                                type="date" required></div>
+                    </div>
+                    <div class="field"><label for="requiredSkills">Required skills, comma-separated</label><input
+                            id="requiredSkills" placeholder="e.g. C#, ASP.NET Core, PostgreSQL" required></div>
+                    <div class="row">
+                        <div class="field"><label for="experience">Years of experience (optional)</label><input
+                                id="experience" placeholder="e.g. 3-5 years"></div>
+                        <div class="field"><label for="salary">Salary range (optional)</label><input id="salary"
+                                placeholder="e.g. 90000-120000"></div>
+                    </div>
+                    <div class="field"><label>Work modes</label>
+                        <div class="checks"><label><input type="checkbox" name="workMode" value="WFH">
+                                WFH</label><label><input type="checkbox" name="workMode" value="Hybrid">
+                                Hybrid</label><label><input type="checkbox" name="workMode" value="WFO"> WFO</label>
+                        </div>
+                    </div>
+                    <div class="field"><label for="locations">Locations, comma-separated</label><input id="locations"
+                            placeholder="e.g. Bengaluru, Remote"></div>
                     <button class="primary" id="submitButton" type="submit">Analyze project and recommend team</button>
                 </form>
             </section>
             <section class="panel plan-panel" id="planPanel">
-                <div class="plan-header"><div><h2>Recommended team structure</h2><p class="plan-meta" id="planMeta"></p></div><span id="feasibility"></span></div>
+                <div class="plan-header">
+                    <div>
+                        <h2>Recommended team structure</h2>
+                        <p class="plan-meta" id="planMeta"></p>
+                    </div><span id="feasibility"></span>
+                </div>
+                <div class="staffing-summary" id="staffingSummary" aria-live="polite"></div>
+                <section class="skills-coverage-matrix" aria-labelledby="skillsCoverageTitle">
+                    <h3 id="skillsCoverageTitle">Role skill requirements</h3>
+                    <div id="skillsCoverageRows"></div>
+                </section>
                 <div class="bar-chart" id="barChart"></div>
                 <div class="phase-list" id="phaseList"></div>
-                <div class="table-wrap"><table><thead><tr><th>Role</th><th>Count</th><th>Seniority</th><th>Skills to include</th><th>Accept role</th></tr></thead><tbody id="rolesBody"></tbody></table></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Role</th>
+                                <th>Count</th>
+                                <th>Seniority</th>
+                                <th>Skills to include</th>
+                                <th>Why this team size</th>
+                                <th>Accept role</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rolesBody"></tbody>
+                    </table>
+                </div>
                 <p class="plan-note" id="planNotes"></p>
-                <button class="primary" id="approveButton" type="button">Approve selected team plan</button>
+                <button class="primary" id="approveButton" type="button">Approve selected team and find
+                    candidates</button>
+            </section>
+            <section class="panel matches-panel" id="matchesPanel">
+                <h2>Matching candidates by post</h2>
+                <p class="summary">Matches are ranked using required skills, years of experience, location, work mode,
+                    and availability. Contact details are shared only after selection.</p>
+                <section class="talent-coverage" aria-labelledby="talentCoverageTitle">
+                    <h3 id="talentCoverageTitle">Candidate skill coverage</h3>
+                    <p class="summary">Coverage reflects the ranked candidates shown below, not assigned hires.</p>
+                    <div id="talentCoverageRows"></div>
+                </section>
+                <div id="candidateGroups"></div>
             </section>
         </div>
     </main>
     <script>
-        const BACKEND_PORTS = ['5123', '7123', '5000'];
+        const BACKEND_PORTS = ['10000'];
         const recruiterRole = localStorage.getItem('role');
         if (!localStorage.getItem('token') || recruiterRole !== 'recruiter') {
             localStorage.clear();
@@ -140,6 +593,9 @@
             const end = candidate.lastIndexOf('}');
             return start >= 0 && end > start ? candidate.slice(start, end + 1) : candidate;
         }
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+        }
         function renderPlan(rawPlan, projectId) {
             try { latestPlan = typeof rawPlan === 'string' ? JSON.parse(cleanJson(rawPlan)) : rawPlan; }
             catch { showMessage('The team recommendation was not valid JSON. Please analyze again.', 'error'); return; }
@@ -148,17 +604,50 @@
             document.getElementById('planPanel').classList.add('show');
             document.getElementById('planMeta').textContent = `${latestPlan.project_summary?.complexity_level || 'Complexity not specified'} | ${latestPlan.total_headcount || roles.reduce((total, role) => total + (Number(role.count) || 0), 0)} people | ${latestPlan.project_summary?.feasibility || 'Feasibility not specified'}`;
             document.getElementById('feasibility').textContent = latestPlan.project_summary?.feasibility || '';
-            document.getElementById('phaseList').innerHTML = (latestPlan.recommendations || []).map(recommendation => `<span class="phase">${recommendation}</span>`).join('');
+            const recommendations = (latestPlan.recommendations || []).map(recommendation => `<span class="phase">${escapeHtml(recommendation)}</span>`);
+            const alternatives = (latestPlan.stack_alternatives || []).map(item => `<span class="phase">Stack option: ${escapeHtml(item.current_technology)} → ${escapeHtml(item.suggested_alternative)}. ${escapeHtml(item.reason)} Trade-off: ${escapeHtml(item.trade_off)}</span>`);
+            document.getElementById('phaseList').innerHTML = [...recommendations, ...alternatives].join('');
             const maxCount = Math.max(1, ...roles.map(role => Number(role.count) || 0));
-            document.getElementById('barChart').innerHTML = roles.map(role => `<div class="bar-row"><span>${role.role || 'Unnamed role'}</span><div class="bar-track"><div class="bar-fill" style="width:${((Number(role.count) || 0) / maxCount) * 100}%"></div></div><strong>${Number(role.count) || 0}</strong></div>`).join('');
-            document.getElementById('rolesBody').innerHTML = roles.map((role, roleIndex) => `<tr><td class="role-name">${role.role || 'Unnamed role'}</td><td>${Number(role.count) || 0}</td><td>${role.seniority || 'Not specified'}</td><td><div class="skill-list">${(Array.isArray(role.skills) ? role.skills : []).map((skill, skillIndex) => `<label class="skill-choice"><input type="checkbox" data-role="${roleIndex}" data-skill="${skillIndex}" checked> ${skill}</label>`).join('') || '<span>None listed</span>'}</div></td><td><div class="decision"><label><input type="radio" name="role-${roleIndex}" value="yes" checked> Yes</label><label><input type="radio" name="role-${roleIndex}" value="no"> No</label></div></td></tr>`).join('');
+            document.getElementById('barChart').innerHTML = roles.map(role => `<div class="bar-row"><span>${escapeHtml(role.role || 'Unnamed role')}</span><div class="bar-track"><div class="bar-fill" style="width:${((Number(role.count) || 0) / maxCount) * 100}%"></div></div><strong>${Number(role.count) || 0}</strong></div>`).join('');
+            document.getElementById('rolesBody').innerHTML = roles.map((role, roleIndex) => `<tr><td class="role-name">${escapeHtml(role.role || 'Unnamed role')}</td><td>${Number(role.count) || 0}</td><td>${escapeHtml(role.seniority || 'Not specified')}<br><small>${Number(role.minimum_years_experience) || 0}+ years</small></td><td><div class="skill-list">${(Array.isArray(role.skills) ? role.skills : []).map((skill, skillIndex) => `<label class="skill-choice"><input type="checkbox" data-role="${roleIndex}" data-skill="${skillIndex}" checked> ${escapeHtml(skill)}</label>`).join('') || '<span>None listed</span>'}</div></td><td>${escapeHtml(role.reason_for_headcount || role.responsibility || 'Recommended based on scope and timeline.')}</td><td><div class="decision"><label><input type="radio" name="role-${roleIndex}" value="yes" checked> Yes</label><label><input type="radio" name="role-${roleIndex}" value="no"> No</label></div></td></tr>`).join('');
+            document.getElementById('rolesBody').onchange = refreshStaffingSummary;
+            refreshStaffingSummary();
             document.getElementById('planNotes').textContent = [latestPlan.project_summary?.feasibility_reason, ...(latestPlan.warnings || []).map(warning => `Warning: ${warning}`)].filter(Boolean).join(' ');
+        }
+
+        function refreshStaffingSummary() {
+            if (!latestPlan) return;
+            const roles = Array.isArray(latestPlan.team) ? latestPlan.team : [];
+            const selectedRoles = roles.filter((role, roleIndex) => document.querySelector(`input[name="role-${roleIndex}"]:checked`)?.value === 'yes');
+            const seats = selectedRoles.reduce((total, role) => total + (Number(role.headcount) || 0), 0);
+            const requiredSkills = selectedRoles.reduce((total, role, roleIndex) => total + (role.required_skills || []).filter((_, skillIndex) => document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked).length, 0);
+            const totalSkills = selectedRoles.reduce((total, role) => total + (role.required_skills || []).length, 0);
+            document.getElementById('staffingSummary').innerHTML = `
+                <article><strong>${selectedRoles.length}</strong><span>roles in scope</span></article>
+                <article><strong>${seats}</strong><span>planned seats</span></article>
+                <article><strong>${requiredSkills}/${totalSkills}</strong><span>skills retained</span></article>`;
+
+            document.getElementById('skillsCoverageRows').innerHTML = roles.map((role, roleIndex) => {
+                const skills = Array.isArray(role.required_skills) ? role.required_skills : [];
+                const accepted = document.querySelector(`input[name="role-${roleIndex}"]:checked`)?.value === 'yes';
+                const selectedCount = skills.filter((_, skillIndex) => document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked).length;
+                const coverage = skills.length ? Math.round(selectedCount / skills.length * 100) : 0;
+                return `<div class="skills-coverage-row${accepted ? '' : ' is-excluded'}">
+                    <div class="skills-coverage-heading"><strong>${escapeHtml(role.role || 'Unnamed role')}</strong><span>${accepted ? `${selectedCount}/${skills.length} skills` : 'Role excluded'}</span></div>
+                    <div class="skills-coverage-track" role="progressbar" aria-label="${escapeHtml(role.role || 'Role')} skills retained" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${accepted ? coverage : 0}"><span style="width:${accepted ? coverage : 0}%"></span></div>
+                    <div class="skills-coverage-chips">${skills.map((skill, skillIndex) => {
+                        const checked = document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked;
+                        return `<span class="${checked && accepted ? 'is-covered' : 'is-omitted'}">${escapeHtml(skill)}</span>`;
+                    }).join('') || '<span class="coverage-empty">No required skills listed</span>'}</div>
+                </div>`;
+            }).join('');
         }
         document.getElementById('projectForm').addEventListener('submit', async event => {
             event.preventDefault();
             const button = document.getElementById('submitButton');
             button.disabled = true;
             document.getElementById('planPanel').classList.remove('show');
+            document.getElementById('matchesPanel').classList.remove('show');
             try {
                 const response = await request('/recruiter/projects', {
                     method: 'POST',
@@ -204,10 +693,72 @@
                 const response = await request(`/recruiter/projects/${latestProjectId}/approve-team`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ adjustedTeamBreakdown: JSON.stringify(latestPlan) }) });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.error || 'The team plan could not be approved.');
-                showMessage('Team plan approved. Candidate matching is now unlocked for this project.', 'success');
+                showMessage('Team plan approved. Matching candidates by each accepted post.', 'success');
+                await loadCandidatesByRole();
             } catch (error) { showMessage(error.message, 'error'); }
             finally { button.disabled = false; }
         });
+
+        async function loadCandidatesByRole() {
+            const response = await request(`/recruiter/projects/${latestProjectId}/candidates`, {
+                headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Could not find candidates for the approved posts.');
+            const groups = Array.isArray(data) ? data : [];
+            document.getElementById('talentCoverageRows').innerHTML = groups.map(group => {
+                const candidates = Array.isArray(group.candidates) ? group.candidates : [];
+                const requiredSkills = Array.isArray(group.requiredSkills) ? group.requiredSkills : [];
+                const seatCount = Math.max(0, Number(group.headcount) || 0);
+                const staffingRatio = seatCount ? Math.min(100, candidates.length / seatCount * 100) : 0;
+                const skills = requiredSkills.map(skill => {
+                    const candidateCount = candidates.filter(candidate =>
+                        (Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : [])
+                            .some(matched => String(matched).toLowerCase() === String(skill).toLowerCase())
+                    ).length;
+                    const ratio = candidates.length ? candidateCount / candidates.length : 0;
+                    const level = candidateCount === 0 ? 'coverage-none' : ratio < .34 ? 'coverage-low' : ratio < .67 ? 'coverage-medium' : 'coverage-high';
+                    return `<span class="coverage-cell ${level}" title="${candidateCount} of ${candidates.length} ranked candidates matched ${escapeHtml(skill)}">${escapeHtml(skill)} <strong>${candidateCount}/${candidates.length}</strong></span>`;
+                }).join('');
+                return `<article class="talent-role-coverage">
+                    <div class="talent-role-heading"><strong>${escapeHtml(group.teamRole)}</strong><span>${candidates.length} ranked · ${seatCount} seats</span></div>
+                    <div class="talent-staffing-track" role="progressbar" aria-label="${escapeHtml(group.teamRole)} ranked candidates compared with seats" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${staffingRatio}"><span style="width:${staffingRatio}%"></span></div>
+                    <div class="coverage-heatmap">${skills || '<span class="coverage-cell coverage-none">No required skills listed</span>'}</div>
+                </article>`;
+            }).join('');
+            document.getElementById('candidateGroups').innerHTML = groups.map(group => {
+                const candidates = Array.isArray(group.candidates) ? group.candidates : [];
+                const cards = candidates.map(candidate => `<article class="candidate-card">
+                    <div class="role-match-heading"><h4>${escapeHtml(candidate.name)}</h4><span class="candidate-score">${Number(candidate.matchScore) || 0}%</span></div>
+                    <div class="candidate-facts">${escapeHtml(candidate.highestQualification || 'Qualification not listed')}<br>${escapeHtml(candidate.yearsOfExperience || 'Experience not listed')} experience · ${escapeHtml(candidate.seniority || 'Seniority not listed')}<br>${escapeHtml(candidate.location || 'Location not listed')} · ${escapeHtml(candidate.workMode || 'Work mode not listed')}<br>Availability: ${escapeHtml(candidate.availability || 'Not specified')}</div>
+                    <div class="candidate-skills"><strong>Matched:</strong> ${escapeHtml((Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : []).join(', ') || 'No direct overlap')}<br><strong>Missing:</strong> ${escapeHtml((Array.isArray(candidate.missingSkills) ? candidate.missingSkills : []).join(', ') || 'None')}</div>
+                    <p class="candidate-why">${escapeHtml(candidate.explanation)}</p>
+                    <button class="select-candidate" type="button" data-candidate-id="${Number(candidate.candidateId)}" data-team-role="${escapeHtml(group.teamRole)}">Select and email</button>
+                </article>`).join('');
+                return `<section class="role-match-group"><div class="role-match-heading"><h3>${escapeHtml(group.teamRole)} <small>× ${Number(group.headcount) || 1}</small></h3><span>${escapeHtml(group.seniority || '')}</span></div><p>${escapeHtml(group.responsibility || '')}</p>${cards ? `<div class="candidate-list">${cards}</div>` : '<p class="summary">No candidates currently meet this post’s matching criteria.</p>'}</section>`;
+            }).join('');
+            document.querySelectorAll('#candidateGroups .select-candidate').forEach(button => {
+                button.addEventListener('click', () => selectCandidate(Number(button.dataset.candidateId), button.dataset.teamRole));
+            });
+            document.getElementById('matchesPanel').classList.add('show');
+        }
+
+        async function selectCandidate(candidateId, teamRole) {
+            if (!confirm(`Select this candidate for ${teamRole} and send the project opportunity email?`)) return;
+            try {
+                const response = await request(`/recruiter/projects/${latestProjectId}/candidates/${candidateId}/select`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+                    body: JSON.stringify({ teamRole })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Candidate selection failed.');
+                showMessage(data.emailSent ? `Email sent to ${data.email} for ${teamRole}.` : 'Candidate selected, but email delivery is not configured or failed. Check SMTP settings.', data.emailSent ? 'success' : 'error');
+            } catch (error) { showMessage(error.message, 'error'); }
+        }
+
+        window.selectCandidate = selectCandidate;
     </script>
 </body>
+
 </html>

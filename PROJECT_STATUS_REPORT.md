@@ -5,6 +5,8 @@
 **Date**: September 4, 2026  
 **Status**: 7 Tasks/Features COMPLETE | Ready for Testing & Deployment  
 
+> **Progress correction:** The 85% figure below is a historical estimate for a narrower task list; it is not a current overall or backend completion measure. The current static backend audit estimates approximately 47% coverage, with PostgreSQL/API/provider behavior still awaiting runtime verification. Use [IMPLEMENTATION_TRACKER.md](./IMPLEMENTATION_TRACKER.md) as the current progress source of truth.
+
 ---
 
 ## 📊 Overall Progress

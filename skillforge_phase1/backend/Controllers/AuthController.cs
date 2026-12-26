@@ -7,11 +7,14 @@ using System.Threading.Tasks;
 using BCrypt.Net;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using SkillForge.API.Models;
 using SkillForge.Data;
+using SkillForge.Models;
+using SkillForge.Services;
 using User = SkillForge.Models.User;
 
 namespace SkillForge.Controllers;
@@ -35,40 +38,69 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterDto request)
     {
-        if (request == null || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
+        if (request == null || string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest(new { error = "Email and password are required." });
+            return BadRequest(new { error = "Name, email, and password are required." });
         }
 
-        var role = string.Equals(request.Role, "Recruiter", StringComparison.OrdinalIgnoreCase) ? "Recruiter" : "Candidate";
-        var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        // Preserve the candidate-chosen username when supplied; otherwise fall back to the email's local part.
-        var username = string.IsNullOrWhiteSpace(request.Name) ? normalizedEmail : request.Name.Trim();
-
-        if (_dbContext.Users.Any(u => u.Email.ToLower() == normalizedEmail))
+        if (request.Name.Trim().Length < 3 || request.Password.Length < 6)
         {
-            return Conflict(new { error = "A user with this email already exists." });
+            return BadRequest(new { error = "Name must be at least 3 characters and password must be at least 6 characters." });
         }
 
-        if (_dbContext.Users.Any(u => u.Username.ToLower() == username.ToLower()))
+        if (!string.Equals(request.Role, "Candidate", StringComparison.OrdinalIgnoreCase))
         {
-            return Conflict(new { error = "A user with this username already exists." });
+            return BadRequest(new { error = "Candidate registration is only allowed through the candidate flow." });
         }
 
-        var user = new SkillForge.Models.User
+        var normalizedEmail = AccountValidationService.NormalizeEmail(request.Email).ToLowerInvariant();
+        var username = AccountValidationService.NormalizeUsername(request.Name);
+        var resolvedUsername = string.IsNullOrWhiteSpace(username) ? normalizedEmail.Split('@')[0] : username;
+
+        if (AccountValidationService.IsEmailTaken(_dbContext, normalizedEmail))
         {
-            Username = username,
+            return Conflict(new { error = "An account with this email already exists." });
+        }
+
+        if (AccountValidationService.IsUsernameTaken(_dbContext, resolvedUsername))
+        {
+            return Conflict(new { error = "This username is already taken." });
+        }
+
+        var role = "Candidate";
+        var finalUsername = string.IsNullOrWhiteSpace(resolvedUsername) ? normalizedEmail.Split('@')[0] : resolvedUsername;
+
+        var candidate = new Candidate
+        {
+            Name = finalUsername,
+            FullName = finalUsername,
+            Email = normalizedEmail,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        var credential = new AccountCredential
+        {
+            Username = finalUsername,
             Email = normalizedEmail,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
             Role = role,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            CandidateProfile = candidate
         };
 
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
+        _dbContext.AccountCredentials.Add(credential);
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return Conflict(new { error = "An account with this email or username already exists." });
+        }
 
         _logger.LogInformation("Registered new user {Email} with role {Role}", normalizedEmail, role);
-        return Ok(new { success = true, userId = user.UserId, role = user.Role });
+        return Ok(new { success = true, userId = credential.Id, username = credential.Username, role = credential.Role, candidateId = candidate.CandidateId });
     }
 
     [HttpPost("login")]
@@ -83,21 +115,23 @@ public class AuthController : ControllerBase
         // Accept either the account email or the chosen username in the same "Email" field,
         // since the login form only presents a single identifier input.
         var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
-        var user = _dbContext.Users.FirstOrDefault(u =>
-            u.Email.ToLower() == normalizedIdentifier || u.Username.ToLower() == normalizedIdentifier);
+        var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
+            (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
+            && c.Role == "Candidate");
 
-        if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+        if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
         {
             return Unauthorized(new { error = "Invalid email/username or password." });
         }
 
-        var token = GenerateJwtToken(user);
-        return Ok(new { success = true, token, userId = user.UserId, role = user.Role });
+        var token = GenerateJwtToken(credential);
+        return Ok(new { success = true, token, userId = credential.Id, username = credential.Username, role = credential.Role });
     }
 
-    private string GenerateJwtToken(User user)
+    private string GenerateJwtToken(AccountCredential credential)
     {
-        var jwtKey = _configuration["Jwt:Key"] ?? "your-secret-key-must-be-at-least-32-characters-long-here!!!!";
+        var jwtKey = _configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
         var jwtIssuer = _configuration["Jwt:Issuer"] ?? "SkillForge";
         var jwtAudience = _configuration["Jwt:Audience"] ?? "SkillForgeUsers";
 
@@ -106,10 +140,10 @@ public class AuthController : ControllerBase
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
-            new Claim(ClaimTypes.Name, user.Username),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(ClaimTypes.Role, user.Role)
+            new Claim(ClaimTypes.NameIdentifier, credential.Id.ToString()),
+            new Claim(ClaimTypes.Name, credential.Username),
+            new Claim(ClaimTypes.Email, credential.Email),
+            new Claim(ClaimTypes.Role, credential.Role)
         };
 
         var token = new JwtSecurityToken(

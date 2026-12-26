@@ -156,39 +156,39 @@ namespace SkillForge.API.Migrations
                 columns: new[] { "JobId", "CompanyName", "CreatedAt", "Description", "Location", "SalaryRange", "Title" },
                 values: new object[,]
                 {
-                    { 1, "SkillForge Inc", new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Looking for an experienced C# Developer", "Remote", "50000-120000", "C# Developer" },
-                    { 2, "SkillForge Inc", new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Looking for an experienced React Developer", "Remote", "50000-120000", "React Developer" },
-                    { 3, "SkillForge Inc", new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Looking for an experienced DevOps Engineer", "Remote", "50000-120000", "DevOps Engineer" },
-                    { 4, "SkillForge Inc", new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Looking for an experienced Data Engineer", "Remote", "50000-120000", "Data Engineer" },
-                    { 5, "SkillForge Inc", new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Looking for an experienced Full Stack Developer", "Remote", "50000-120000", "Full Stack Developer" }
+                    { 1, "SkillForge Inc", "2024-01-01T00:00:00Z", "Looking for an experienced C# Developer", "Remote", "50000-120000", "C# Developer" },
+                    { 2, "SkillForge Inc", "2024-01-01T00:00:00Z", "Looking for an experienced React Developer", "Remote", "50000-120000", "React Developer" },
+                    { 3, "SkillForge Inc", "2024-01-01T00:00:00Z", "Looking for an experienced DevOps Engineer", "Remote", "50000-120000", "DevOps Engineer" },
+                    { 4, "SkillForge Inc", "2024-01-01T00:00:00Z", "Looking for an experienced Data Engineer", "Remote", "50000-120000", "Data Engineer" },
+                    { 5, "SkillForge Inc", "2024-01-01T00:00:00Z", "Looking for an experienced Full Stack Developer", "Remote", "50000-120000", "Full Stack Developer" }
                 });
 
             migrationBuilder.InsertData(
                 table: "Users",
                 columns: new[] { "UserId", "CreatedAt", "Email", "PasswordHash", "Role", "Username" },
-                values: new object[] { 1, new DateTime(2024, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "admin@skillforge.com", "$2a$11$6r2wEZVCp9v4EL0vPVA8uu7eYQ/qk4jZvJAqEYkLvyTlL6YsH8pf2", "Recruiter", "admin" });
+                values: new object[] { 1, "2024-01-01T00:00:00Z", "admin@skillforge.com", "$2a$11$6r2wEZVCp9v4EL0vPVA8uu7eYQ/qk4jZvJAqEYkLvyTlL6YsH8pf2", "Recruiter", "admin" });
 
             migrationBuilder.InsertData(
                 table: "JobSkills",
                 columns: new[] { "Id", "IsRequired", "JobId", "ProficiencyLevel", "SkillName" },
                 values: new object[,]
                 {
-                    { 11, true, 1, 4, "C#" },
-                    { 12, true, 1, 4, "ASP.NET Core" },
-                    { 13, true, 1, 4, "SQL Server" },
-                    { 21, true, 2, 4, "React" },
-                    { 22, true, 2, 4, "TypeScript" },
-                    { 23, true, 2, 4, "CSS" },
-                    { 31, true, 3, 4, "Docker" },
-                    { 32, true, 3, 4, "Kubernetes" },
-                    { 33, true, 3, 4, "Azure" },
-                    { 41, true, 4, 4, "Python" },
-                    { 42, true, 4, 4, "SQL" },
-                    { 43, true, 4, 4, "Spark" },
-                    { 51, true, 5, 4, "C#" },
-                    { 52, true, 5, 4, "React" },
-                    { 53, true, 5, 4, "SQL Server" },
-                    { 54, true, 5, 4, "Azure" }
+                    { 11, 1, 1, 4, "C#" },
+                    { 12, 1, 1, 4, "ASP.NET Core" },
+                    { 13, 1, 1, 4, "SQL Server" },
+                    { 21, 1, 2, 4, "React" },
+                    { 22, 1, 2, 4, "TypeScript" },
+                    { 23, 1, 2, 4, "CSS" },
+                    { 31, 1, 3, 4, "Docker" },
+                    { 32, 1, 3, 4, "Kubernetes" },
+                    { 33, 1, 3, 4, "Azure" },
+                    { 41, 1, 4, 4, "Python" },
+                    { 42, 1, 4, 4, "SQL" },
+                    { 43, 1, 4, 4, "Spark" },
+                    { 51, 1, 5, 4, "C#" },
+                    { 52, 1, 5, 4, "React" },
+                    { 53, 1, 5, 4, "SQL Server" },
+                    { 54, 1, 5, 4, "Azure" }
                 });
 
             migrationBuilder.CreateIndex(

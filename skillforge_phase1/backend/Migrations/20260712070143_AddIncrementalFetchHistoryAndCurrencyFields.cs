@@ -55,35 +55,35 @@ namespace SkillForge.API.Migrations
                 keyColumn: "JobId",
                 keyValue: 1,
                 columns: new[] { "Currency", "FetchedAtUtc", "SourceCreatedAt" },
-                values: new object[] { "USD", new DateTime(2026, 7, 12, 7, 1, 41, 806, DateTimeKind.Utc).AddTicks(5187), null });
+                values: new object[] { "USD", "2026-07-12T07:01:41.8065187Z", null });
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 2,
                 columns: new[] { "Currency", "FetchedAtUtc", "SourceCreatedAt" },
-                values: new object[] { "USD", new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(923), null });
+                values: new object[] { "USD", "2026-07-12T07:01:41.8070923Z", null });
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 3,
                 columns: new[] { "Currency", "FetchedAtUtc", "SourceCreatedAt" },
-                values: new object[] { "USD", new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(998), null });
+                values: new object[] { "USD", "2026-07-12T07:01:41.8070998Z", null });
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 4,
                 columns: new[] { "Currency", "FetchedAtUtc", "SourceCreatedAt" },
-                values: new object[] { "USD", new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(1061), null });
+                values: new object[] { "USD", "2026-07-12T07:01:41.8071061Z", null });
 
             migrationBuilder.UpdateData(
                 table: "Jobs",
                 keyColumn: "JobId",
                 keyValue: 5,
                 columns: new[] { "Currency", "FetchedAtUtc", "SourceCreatedAt" },
-                values: new object[] { "USD", new DateTime(2026, 7, 12, 7, 1, 41, 807, DateTimeKind.Utc).AddTicks(1122), null });
+                values: new object[] { "USD", "2026-07-12T07:01:41.8071122Z", null });
         }
 
         /// <inheritdoc />

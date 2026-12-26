@@ -136,6 +136,18 @@ public class CandidateSeedDataService
             {
                 await _context.Candidates.AddRangeAsync(candidatesToInsert);
                 await _context.SaveChangesAsync();
+
+                var skillRows = candidatesToInsert
+                    .Where(candidate => !string.IsNullOrWhiteSpace(candidate.SkillsList))
+                    .Select(candidate => new CandidateSkill
+                    {
+                        CandidateId = candidate.CandidateId,
+                        SkillName = candidate.SkillsList,
+                        Proficiency = 3
+                    })
+                    .ToList();
+                await _context.CandidateSkills.AddRangeAsync(skillRows);
+                await _context.SaveChangesAsync();
                 _logger.LogInformation($"Seeded {candidatesToInsert.Count} new candidates");
             }
             else

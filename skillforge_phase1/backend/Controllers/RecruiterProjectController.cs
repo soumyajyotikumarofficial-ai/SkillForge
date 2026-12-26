@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -46,7 +48,7 @@ public class RecruiterProjectController : ControllerBase
 
     private int? GetRecruiterId()
     {
-        var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var claim = User.FindFirstValue("recruiterId");
         return int.TryParse(claim, out var id) ? id : null;
     }
 
@@ -96,6 +98,7 @@ public class RecruiterProjectController : ControllerBase
         {
             RecruiterId = recruiterId.Value,
             ProjectDescription = request.ProjectDescription.Trim(),
+            TechStack = request.TechStack.Trim(),
             Role = request.Role?.Trim() ?? "",
             RequiredSkills = string.Join(",", request.RequiredSkills ?? new()),
             YearsOfExperience = request.YearsOfExperience?.Trim() ?? "",
@@ -119,6 +122,7 @@ public class RecruiterProjectController : ControllerBase
             CompanyName = projectRequest.CompanyName,
             CompanyDescription = projectRequest.CompanyDescription ?? "",
             TeamBreakdown = projectRequest.TeamBreakdownJson ?? "",
+            TechStack = projectRequest.TechStack,
             TeamBreakdownApproved = projectRequest.TeamBreakdownApproved,
             ProjectDeadline = projectRequest.ProjectDeadline,
             CreatedAt = projectRequest.CreatedAt
@@ -199,73 +203,114 @@ public class RecruiterProjectController : ControllerBase
             return BadRequest(new { error = "Approve the AI team/skill breakdown before matching candidates." });
         }
 
-        var criteria = new CandidateMatchCriteria
+        TeamPlanDocument plan;
+        try
         {
-            RoleTitle = projectRequest.Role,
-            RequiredSkills = projectRequest.RequiredSkills.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
-            YearsOfExperience = projectRequest.YearsOfExperience,
-            Locations = projectRequest.Locations.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
-            WorkModes = projectRequest.WorkModes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
-        };
-
-        var matches = await _candidateMatchingService.MatchCandidatesAsync(criteria);
-
-        var ranked = new System.Collections.Generic.List<RankedCandidateDto>();
-        foreach (var match in matches)
+            plan = JsonSerializer.Deserialize<TeamPlanDocument>(projectRequest.TeamBreakdownJson ?? "{}",
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new TeamPlanDocument();
+        }
+        catch (JsonException)
         {
-            var candidate = await _dbContext.Candidates.FindAsync(match.CandidateId);
-            if (candidate == null) continue;
+            return BadRequest(new { error = "The approved team plan is invalid. Please analyze and approve it again." });
+        }
 
-            var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
-                s.WorkflowType == HiringWorkflowType.Project && s.ProjectHiringRequestId == id && s.CandidateId == match.CandidateId);
-
-            if (shortlist == null)
+        var roleGroups = new System.Collections.Generic.List<ProjectRoleCandidatesDto>();
+        foreach (var role in plan.Team.Where(role => !string.IsNullOrWhiteSpace(role.Role)))
+        {
+            var criteria = new CandidateMatchCriteria
             {
-                shortlist = new CandidateShortlist
+                RoleTitle = role.Role,
+                RequiredSkills = role.RequiredSkills,
+                YearsOfExperience = role.MinimumYearsExperience > 0
+                    ? role.MinimumYearsExperience.ToString()
+                    : MinimumYearsForSeniority(role.Seniority).ToString(),
+                Locations = projectRequest.Locations.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+                WorkModes = projectRequest.WorkModes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
+            };
+
+            var matches = await _candidateMatchingService.MatchCandidatesAsync(criteria, topN: 10);
+            var ranked = new System.Collections.Generic.List<RankedCandidateDto>();
+            foreach (var match in matches)
+            {
+                var candidate = await _dbContext.Candidates.FindAsync(match.CandidateId);
+                if (candidate == null) continue;
+
+                var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
+                    s.WorkflowType == HiringWorkflowType.Project
+                    && s.ProjectHiringRequestId == id
+                    && s.CandidateId == match.CandidateId
+                    && s.TeamRole == role.Role);
+
+                if (shortlist == null)
                 {
-                    WorkflowType = HiringWorkflowType.Project,
-                    ProjectHiringRequestId = id,
-                    CandidateId = match.CandidateId,
+                    shortlist = new CandidateShortlist
+                    {
+                        WorkflowType = HiringWorkflowType.Project,
+                        ProjectHiringRequestId = id,
+                        CandidateId = match.CandidateId,
+                        TeamRole = role.Role,
+                        MatchScore = match.MatchScore,
+                        MatchExplanation = match.Explanation,
+                        CreatedAt = DateTime.UtcNow
+                    };
+                    _dbContext.CandidateShortlists.Add(shortlist);
+                }
+                else
+                {
+                    shortlist.MatchScore = match.MatchScore;
+                    shortlist.MatchExplanation = match.Explanation;
+                }
+
+                ranked.Add(new RankedCandidateDto
+                {
+                    ShortlistId = shortlist.Id,
+                    CandidateId = candidate.CandidateId,
+                    TeamRole = role.Role,
+                    Name = candidate.Name,
+                    HighestQualification = candidate.HighestQualification,
+                    YearsOfExperience = candidate.YearsOfExperience,
+                    Location = candidate.Location,
+                    WorkMode = candidate.PreferredWorkMode,
+                    Availability = candidate.Availability,
+                    Seniority = candidate.Seniority,
                     MatchScore = match.MatchScore,
-                    MatchExplanation = match.Explanation,
-                    CreatedAt = DateTime.UtcNow
-                };
-                _dbContext.CandidateShortlists.Add(shortlist);
-            }
-            else
-            {
-                shortlist.MatchScore = match.MatchScore;
-                shortlist.MatchExplanation = match.Explanation;
+                    MatchedSkills = match.MatchedSkills,
+                    MissingSkills = match.MissingSkills,
+                    Explanation = $"{match.Explanation} Profile fit: {candidate.YearsOfExperience} experience, {candidate.Location}, {candidate.PreferredWorkMode}, availability {candidate.Availability}."
+                });
             }
 
-            ranked.Add(new RankedCandidateDto
+            roleGroups.Add(new ProjectRoleCandidatesDto
             {
-                ShortlistId = shortlist.Id,
-                CandidateId = candidate.CandidateId,
-                Name = candidate.Name,
-                HighestQualification = candidate.HighestQualification,
-                YearsOfExperience = candidate.YearsOfExperience,
-                MatchScore = match.MatchScore,
-                MatchedSkills = match.MatchedSkills,
-                MissingSkills = match.MissingSkills,
-                Explanation = match.Explanation
+                TeamRole = role.Role,
+                Headcount = role.Headcount,
+                Seniority = role.Seniority,
+                RequiredSkills = role.RequiredSkills,
+                Responsibility = role.Responsibility,
+                Candidates = ranked.OrderByDescending(candidate => candidate.MatchScore).ToList()
             });
         }
 
         await _dbContext.SaveChangesAsync();
-        foreach (var dto in ranked.Where(r => r.ShortlistId == 0))
+        foreach (var group in roleGroups)
         {
-            var persisted = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
-                s.WorkflowType == HiringWorkflowType.Project && s.ProjectHiringRequestId == id && s.CandidateId == dto.CandidateId);
-            if (persisted != null) dto.ShortlistId = persisted.Id;
+            foreach (var candidate in group.Candidates)
+            {
+                candidate.ShortlistId = await _dbContext.CandidateShortlists
+                    .Where(shortlist => shortlist.WorkflowType == HiringWorkflowType.Project
+                        && shortlist.ProjectHiringRequestId == id
+                        && shortlist.CandidateId == candidate.CandidateId
+                        && shortlist.TeamRole == group.TeamRole)
+                    .Select(shortlist => shortlist.Id)
+                    .FirstOrDefaultAsync();
+            }
         }
-
-        return Ok(ranked.OrderByDescending(r => r.MatchScore).ToList());
+        return Ok(roleGroups);
     }
 
     // Step 2 finale: manual selection reveals contact info and fires the shortlisting email.
     [HttpPost("{id:int}/candidates/{candidateId:int}/select")]
-    public async Task<IActionResult> SelectCandidate(int id, int candidateId)
+    public async Task<IActionResult> SelectCandidate(int id, int candidateId, [FromBody] SelectProjectCandidateDto request)
     {
         var recruiterId = GetRecruiterId();
         if (recruiterId == null) return Unauthorized(new { error = "Invalid recruiter session." });
@@ -278,21 +323,47 @@ public class RecruiterProjectController : ControllerBase
         if (candidate == null) return NotFound(new { error = "Candidate not found." });
 
         var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
-            s.WorkflowType == HiringWorkflowType.Project && s.ProjectHiringRequestId == id && s.CandidateId == candidateId);
+            s.WorkflowType == HiringWorkflowType.Project
+            && s.ProjectHiringRequestId == id
+            && s.CandidateId == candidateId
+            && s.TeamRole == request.TeamRole);
         if (shortlist == null) return BadRequest(new { error = "Run candidate matching before selecting a candidate." });
 
         shortlist.IsSelected = true;
         shortlist.ContactRevealed = true;
 
+        var recruiter = await _dbContext.Recruiters.FindAsync(recruiterId.Value);
         var emailSent = await _emailService.SendShortlistEmailAsync(new ShortlistEmailModel
         {
             CandidateEmail = candidate.Email,
             CandidateName = candidate.Name,
-            RoleTitle = projectRequest.Role,
-            CompanyName = projectRequest.CompanyName
+            RoleTitle = shortlist.TeamRole,
+            CompanyName = projectRequest.CompanyName,
+            ProjectDescription = projectRequest.ProjectDescription,
+            ProjectDeadline = projectRequest.ProjectDeadline,
+            TechStack = projectRequest.TechStack,
+            WorkModes = projectRequest.WorkModes,
+            Locations = projectRequest.Locations,
+            Compensation = projectRequest.SalaryRange,
+            RecruiterName = recruiter?.FullName ?? "The hiring team"
         });
 
         if (emailSent) shortlist.EmailSentAt = DateTime.UtcNow;
+        _dbContext.EmailAuditLogs.Add(new EmailAuditLog
+        {
+            RecruiterId = recruiter?.Id ?? recruiterId.Value,
+            CandidateId = candidateId,
+            ProjectHiringRequestId = projectRequest.Id,
+            WorkflowType = HiringWorkflowType.Project,
+            RecipientEmail = candidate.Email,
+            RecipientName = candidate.FullName,
+            CompanyName = projectRequest.CompanyName,
+            Position = shortlist.TeamRole,
+            Subject = $"Project opportunity: {shortlist.TeamRole} at {projectRequest.CompanyName}",
+            SendSuccessful = emailSent,
+            SentAt = DateTime.UtcNow,
+            ErrorMessage = emailSent ? null : "Email delivery was not available or failed."
+        });
         await _dbContext.SaveChangesAsync();
 
         return Ok(new CandidateSelectionResponseDto
@@ -303,5 +374,34 @@ public class RecruiterProjectController : ControllerBase
             Phone = candidate.Phone,
             EmailSent = emailSent
         });
+    }
+
+    private static int MinimumYearsForSeniority(string? seniority)
+    {
+        return seniority?.ToLowerInvariant() switch
+        {
+            "lead" => 8,
+            "senior" => 5,
+            "mid" => 2,
+            _ => 0
+        };
+    }
+
+    private sealed class TeamPlanDocument
+    {
+        [JsonPropertyName("team")]
+        public System.Collections.Generic.List<TeamRoleDocument> Team { get; set; } = new();
+    }
+
+    private sealed class TeamRoleDocument
+    {
+        public string Role { get; set; } = "";
+        public int Headcount { get; set; }
+        public string Seniority { get; set; } = "";
+        [JsonPropertyName("minimum_years_experience")]
+        public int MinimumYearsExperience { get; set; }
+        [JsonPropertyName("required_skills")]
+        public System.Collections.Generic.List<string> RequiredSkills { get; set; } = new();
+        public string Responsibility { get; set; } = "";
     }
 }

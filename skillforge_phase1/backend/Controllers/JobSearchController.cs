@@ -60,11 +60,12 @@ public class JobSearchController : ControllerBase
                 Timestamp = DateTime.UtcNow
             };
 
-            // ===== STEP 1: Get Scraped Jobs from Apify =====
+            pageSize = Math.Clamp(pageSize, 1, 25);
+
+            // ===== STEP 1: Fetch live Apify listings and merge the local cache =====
             List<Job> scrapedJobs = new();
             try
             {
-                // Query existing jobs from database (simulating Apify cache)
                 scrapedJobs = await _context.Jobs
                     .Where(j => j.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
                                 j.Description.Contains(keyword, StringComparison.OrdinalIgnoreCase))
@@ -74,23 +75,20 @@ public class JobSearchController : ControllerBase
                     .Take(pageSize)
                     .ToListAsync();
 
-                _logger.LogInformation($"Found {scrapedJobs.Count} scraped jobs for '{keyword}' in {location}");
+                _logger.LogInformation("Found {Count} cached jobs for {Keyword} in {Location}", scrapedJobs.Count, keyword, location);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning($"Error fetching scraped jobs: {ex.Message}");
+                _logger.LogWarning(ex, "Error reading cached job listings for {Keyword}", keyword);
             }
 
-            // ===== STEP 2: Get Company Career Pages =====
-            var companiesWithCareers = await _context.CompanyCareers
-                .ToListAsync();
-
-            // ===== STEP 3 & 4: Merge Results and Avoid Duplicates =====
-            var companiesInScrapedJobs = scrapedJobs.Select(j => j.CompanyName.ToLower()).Distinct().ToList();
-
-            // Add scraped jobs to response
+            var liveJobs = await _apifyService.FetchJobsAsync(keyword, location, country, pageSize);
+            var seenJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var job in scrapedJobs)
             {
+                var key = $"{job.Title.Trim()}|{job.CompanyName.Trim()}|{job.Location.Trim()}";
+                if (!seenJobs.Add(key)) continue;
+
                 response.ScrapedJobs.Add(new JobListingDto
                 {
                     JobId = job.JobId,
@@ -100,22 +98,43 @@ public class JobSearchController : ControllerBase
                     Country = job.Country,
                     SalaryRange = job.SalaryRange,
                     Currency = job.Currency,
-                    Description = job.Description.Length > 500 ? job.Description.Substring(0, 500) + "..." : job.Description,
+                    Description = job.Description.Length > 500 ? job.Description[..500] + "..." : job.Description,
                     ApplyUrl = job.ApplyUrl,
                     WorkMode = job.WorkMode,
                     FetchedAt = job.FetchedAtUtc,
-                    Source = "Apify Scraper"
+                    Source = "Saved listing"
                 });
             }
 
-            // Add company career page cards (only if not already in scraped jobs)
+            foreach (var job in liveJobs)
+            {
+                var key = $"{job.Title.Trim()}|{job.CompanyName.Trim()}|{job.Location.Trim()}";
+                if (!seenJobs.Add(key)) continue;
+
+                response.ScrapedJobs.Add(new JobListingDto
+                {
+                    Title = job.Title,
+                    CompanyName = job.CompanyName,
+                    Location = job.Location,
+                    Country = job.Country,
+                    SalaryRange = job.SalaryRange,
+                    Currency = job.Currency,
+                    Description = job.Description.Length > 500 ? job.Description[..500] + "..." : job.Description,
+                    ApplyUrl = job.ApplyUrl,
+                    WorkMode = "",
+                    FetchedAt = DateTime.UtcNow,
+                    Source = "Apify live"
+                });
+            }
+
+            // ===== STEP 2: Get Company Career Pages =====
+            var companiesWithCareers = await _context.CompanyCareers
+                .AsNoTracking()
+                .ToListAsync();
+
+            // Show every registered official careers page even when live listings exist for that company.
             foreach (var company in companiesWithCareers)
             {
-                // Skip if already have scraped jobs from this company
-                if (companiesInScrapedJobs.Contains(company.CompanyName.ToLower()))
-                    continue;
-
-                // Skip if company doesn't support scraping - ALWAYS show career page link
                 response.CareerPageCards.Add(new CareerPageCardDto
                 {
                     CompanyName = company.CompanyName,
