@@ -96,7 +96,7 @@ public class RecruiterAuthController : ControllerBase
         }
 
         _logger.LogInformation("Registered new recruiter {Email} for company {Company}", normalizedEmail, recruiter.CompanyName);
-        return Ok(new { success = true, recruiterId = recruiter.Id, credentialId = credential.Id, username = credential.Username, role = credential.Role });
+        return Ok(new { success = true, recruiterId = recruiter.Id, credentialId = credential.Id, username = credential.Username, role = "Recruiter" });
     }
 
     [HttpPost("login")]
@@ -111,7 +111,7 @@ public class RecruiterAuthController : ControllerBase
         var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
         var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
             (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
-            && c.Role == "Recruiter");
+            && c.RecruiterProfile != null);
 
         if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
         {
@@ -133,7 +133,7 @@ public class RecruiterAuthController : ControllerBase
             recruiterId = recruiter.Id,
             fullName = recruiter.FullName,
             username = credential.Username,
-            role = credential.Role,
+            role = "Recruiter",
             companyName = recruiter.CompanyName
         });
     }
@@ -150,6 +150,7 @@ public class RecruiterAuthController : ControllerBase
 
         var claims = new[]
         {
+            new Claim("sv", credential!.SessionVersion.ToString()),
             new Claim(ClaimTypes.NameIdentifier, (credential?.Id ?? recruiter.CredentialId ?? 0).ToString()),
             new Claim(ClaimTypes.Name, recruiter.FullName),
             new Claim(ClaimTypes.Email, recruiter.Email),

@@ -25,7 +25,7 @@ public class JobController : ControllerBase
     }
 
     [HttpPost("run-daily-sync")]
-    [AllowAnonymous]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> RunDailySync([FromQuery] bool force = false)
     {
         try

@@ -46,10 +46,11 @@ try {
         [Environment]::SetEnvironmentVariable($name, $loadedVariables[$name], 'Process')
     }
 
+    $databaseName = if ($loadedVariables['Demo__Enabled'] -eq 'true') { 'skillforge_demo' } else { 'skillforge' }
     $password = $loadedVariables['POSTGRES_PASSWORD'].Replace('"', '""')
     [Environment]::SetEnvironmentVariable(
         $connectionStringName,
-        "Host=localhost;Port=5432;Database=skillforge;Username=postgres;Password=`"$password`"",
+        "Host=localhost;Port=5432;Database=$databaseName;Username=postgres;Password=`"$password`"",
         'Process'
     )
     & dotnet run --project (Join-Path $PSScriptRoot 'SkillForge.API.csproj')

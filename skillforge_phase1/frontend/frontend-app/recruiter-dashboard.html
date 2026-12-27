@@ -91,7 +91,7 @@
     <nav class="navbar">
         <h1><img class="sf-logo" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"><span style="font-size: 14px; font-weight: 500; opacity: 0.85;">Recruiter</span></h1>
         <div class="user-profile">
-            <span id="navUsername">Recruiter</span>
+            <a class="theme-toggle" href="./project-hiring.html">Projects</a><button type="button" class="theme-toggle" id="hiringOpen">Manage hiring</button><span id="navUsername">Recruiter</span>
             <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
             <button class="logout-btn" onclick="handleLogout()">Logout</button>
         </div>
@@ -151,15 +151,15 @@
 
                     <button type="submit" class="action-btn" id="jobPostBtn">
                         <div id="jobPostSpinner" class="spinner"></div>
-                        <span id="jobPostBtnText">Post Job</span>
+                        <span id="jobPostBtnText">Save draft</span>
                     </button>
                 </form>
             </div>
 
             <div class="panel">
-                <h3>My Posted Jobs</h3>
+                <h3>My job requests</h3>
                 <div id="jobsList" class="jobs-list">
-                    <div class="empty-state">Loading your posted jobs...</div>
+                    <div class="empty-state">Loading your job requests...</div>
                 </div>
             </div>
         </div>
@@ -207,7 +207,11 @@
 
         // 401 = missing/expired token, 403 = token valid but wrong role (e.g. stale candidate token) - both need a fresh login.
         function handleAuthFailure(response) {
-            if (response.status === 401 || response.status === 403) {
+            if (response.status === 403) {
+                alert('Open Manage hiring > Account to verify your recruiter profile.')
+                return true
+            }
+            if (response.status === 401) {
                 alert('Your recruiter session is invalid or has expired. Please log in again.');
                 handleLogout();
                 return true;
@@ -290,7 +294,7 @@
                 const jobs = await parseJsonSafe(response);
                 renderJobsList(response.ok ? jobs : []);
             } catch (error) {
-                jobsList.innerHTML = `<div class="empty-state">Could not load posted jobs: ${error.message}</div>`;
+                jobsList.innerHTML = `<div class="empty-state">Could not load job requests: ${error.message}</div>`;
             }
         }
 
@@ -299,7 +303,7 @@
             jobsList.innerHTML = '';
 
             if (!jobs || jobs.length === 0) {
-                jobsList.innerHTML = '<div class="empty-state">No jobs posted yet. Use the form to post your first job.</div>';
+                jobsList.innerHTML = '<div class="empty-state">Save a draft to get started.</div>';
                 return;
             }
 
@@ -315,7 +319,7 @@
                         </div>
                         <button class="secondary-btn view-candidates-btn" type="button">View Candidates</button>
                     </div>
-                    <div class="job-card-meta">Posted ${createdAt}</div>
+                    <div class="job-card-meta">Created ${createdAt}</div>
                 `;
                 card.querySelector('.view-candidates-btn').addEventListener('click', () => viewCandidates(Number(job.id), String(job.roleTitle || 'Role')));
                 jobsList.appendChild(card);
@@ -370,7 +374,7 @@
                     const banner = document.getElementById('jobSuccessBanner');
                     banner.replaceChildren();
                     const confirmation = document.createElement('strong');
-                    confirmation.textContent = 'Job posted successfully!';
+                    confirmation.textContent = 'Draft saved. Open Manage hiring to complete and publish it.';
                     banner.append(confirmation, document.createElement('br'), document.createTextNode(data.companyDescription || ''));
                     banner.classList.add('show');
                     document.getElementById('jobPostForm').reset();
@@ -454,7 +458,8 @@
                     <div class="candidate-explanation">${escapeHtml(candidate.explanation || '')}</div>
                     <div class="candidate-actions">
                         <button class="secondary-btn compare-candidate-btn" type="button" aria-pressed="false">Compare</button>
-                        <button class="secondary-btn select-candidate-btn" type="button">Select Candidate</button>
+                        <small>${escapeHtml(candidate.source || 'Candidate profile')} · Résumé version ${Number(candidate.resumeVersionId)}</small>
+                    <button class="secondary-btn select-candidate-btn" type="button">Select Candidate</button>
                     </div>
                     <div id="contact-${candidateId}"></div>
                 `;
@@ -562,5 +567,6 @@
             }
         }
     </script>
+<script type="module" src="./src/hiring.js"></script>
 </body>
 </html>

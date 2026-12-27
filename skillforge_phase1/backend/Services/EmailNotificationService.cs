@@ -53,8 +53,9 @@ public class EmailNotificationService : IEmailNotificationService
             return false;
         }
 
-        var host = _config["Smtp:Host"];
-        var fromAddress = _config["Smtp:From"];
+        if (_config.GetValue<bool>("Demo:Enabled") || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing") return false;
+        var host = (_config["Smtp:Host"] ?? _config["Email:SmtpHost"]);
+        var fromAddress = (_config["Smtp:From"] ?? _config["Email:SenderEmail"]);
 
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(fromAddress))
         {
@@ -66,10 +67,10 @@ public class EmailNotificationService : IEmailNotificationService
 
         try
         {
-            var port = int.TryParse(_config["Smtp:Port"], out var parsedPort) ? parsedPort : 587;
+            var port = int.TryParse((_config["Smtp:Port"] ?? _config["Email:SmtpPort"]), out var parsedPort) ? parsedPort : 587;
             var enableSsl = !bool.TryParse(_config["Smtp:EnableSsl"], out var ssl) || ssl;
-            var username = _config["Smtp:Username"];
-            var password = _config["Smtp:Password"];
+            var username = (_config["Smtp:Username"] ?? _config["Email:SenderEmail"]);
+            var password = (_config["Smtp:Password"] ?? _config["Email:SenderPassword"]);
 
             using var client = new SmtpClient(host, port) { EnableSsl = enableSsl };
             if (!string.IsNullOrWhiteSpace(username))

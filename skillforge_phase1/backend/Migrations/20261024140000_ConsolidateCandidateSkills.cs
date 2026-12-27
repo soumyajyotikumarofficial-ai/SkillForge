@@ -12,21 +12,22 @@ public partial class ConsolidateCandidateSkills : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.Sql("""
-            UPDATE "Candidates" AS candidate
-            SET "SkillsList" = COALESCE(
-                NULLIF(trim(candidate."SkillsList"), ''),
-                COALESCE(skill_rows.skills, '')
-            )
-            FROM (
-                SELECT "CandidateId", string_agg(DISTINCT trim("SkillName"), ', ' ORDER BY trim("SkillName")) AS skills
+            WITH skills AS (
+                SELECT "CandidateId", trim(part) AS skill
                 FROM "CandidateSkills"
-                WHERE NULLIF(trim("SkillName"), '') IS NOT NULL
-                GROUP BY "CandidateId"
-            ) AS skill_rows
-            WHERE candidate."CandidateId" = skill_rows."CandidateId"
-              AND NULLIF(trim(candidate."SkillsList"), '') IS NULL;
-
-            DELETE FROM "CandidateSkills";
+                CROSS JOIN LATERAL unnest(string_to_array(replace("SkillName", '|', ','), ',')) AS parts(part)
+                UNION
+                SELECT "CandidateId", trim(part)
+                FROM "Candidates"
+                CROSS JOIN LATERAL unnest(string_to_array(replace("SkillsList", '|', ','), ',')) AS parts(part)
+            ), merged AS (
+                SELECT "CandidateId", string_agg(skill, ', ' ORDER BY skill) AS names
+                FROM skills WHERE skill <> '' GROUP BY "CandidateId"
+            )
+            UPDATE "Candidates" c SET "SkillsList" = merged.names
+            FROM merged WHERE merged."CandidateId" = c."CandidateId"
+              AND c."SkillsList" IS DISTINCT FROM merged.names
+              AND EXISTS (SELECT 1 FROM "CandidateSkills" l WHERE l."CandidateId" = c."CandidateId");
             """);
     }
 

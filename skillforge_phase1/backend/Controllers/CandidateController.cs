@@ -18,6 +18,7 @@ using SkillForge.DTOs;
 namespace SkillForge.Controllers;
 
 [ApiController]
+[Authorize(Roles = "Candidate")]
 [Route("api/[controller]")]
 public class CandidateController : ControllerBase
 {
@@ -36,6 +37,7 @@ public class CandidateController : ControllerBase
     }
 
     [Authorize]
+    [RequestSizeLimit(5500000)]
     [HttpPost("upload-resume")]
     public async Task<IActionResult> AnalyzeResume(
         IFormFile file,
@@ -66,7 +68,11 @@ public class CandidateController : ControllerBase
         };
 
         // 1. Invoke the service and receive the strongly-typed analysis object directly
-        var analysisResult = await _aiService.ProcessAndAnalyzeResumeAsync(file, preferences);
+        var stored = await UploadManagedResume(file, null);
+        if (stored is not OkObjectResult { Value: ResumeUploadResponseDto saved }) return stored;
+        if (!saved.IsActive) await ActivateResume(saved.ResumeId);
+        var analysisResult = TryDeserializeResumeAnalysis((await _dbContext.CandidateResumes.SingleAsync(
+            r => r.CandidateResumeId == saved.ResumeId)).ParsedResumeJson);
 
         if (analysisResult == null || analysisResult.Candidate == null)
         {
@@ -78,7 +84,6 @@ public class CandidateController : ControllerBase
         {
             // 2. Map structural values directly without round-trip JSON parsing reflection tricks
             string name = analysisResult.Candidate.Name ?? "";
-            string email = analysisResult.Candidate.Email ?? "";
             string phone = analysisResult.Candidate.Phone ?? "";
             string location = analysisResult.Candidate.Location ?? "";
             string qualification = analysisResult.Candidate.HighestQualification ?? "";
@@ -89,7 +94,7 @@ public class CandidateController : ControllerBase
             var candidate = await GetOrCreateCandidateForCurrentUserAsync();
             candidate.Name = string.IsNullOrWhiteSpace(name) ? candidate.Name : name;
             candidate.FullName = string.IsNullOrWhiteSpace(name) ? candidate.FullName : name;
-            candidate.Email = string.IsNullOrWhiteSpace(email) ? candidate.Email : email;
+            // Contact is controlled by the linked account, never by resume content.
             candidate.Phone = phone;
             candidate.Location = location;
             candidate.HighestQualification = qualification;
@@ -282,13 +287,14 @@ public class CandidateController : ControllerBase
         return candidate;
     }
 
-    // ===================== FEATURE 2: RESUME MANAGEMENT (max 2, JSON-only, duplicate-name guard) =====================
+    // ===================== FEATURE 2: RESUME MANAGEMENT (max 2, versioned, duplicate-name guard) =====================
 
     private static readonly string[] AllowedResumeExtensions = { ".pdf", ".docx", ".txt" };
 
     [Authorize]
+    [RequestSizeLimit(5500000)]
     [HttpPost("resumes")]
-    public async Task<IActionResult> UploadManagedResume(IFormFile file)
+    public async Task<IActionResult> UploadManagedResume(IFormFile file, [FromQuery] int? replaceId)
     {
         if (file == null || file.Length == 0)
         {
@@ -311,11 +317,29 @@ public class CandidateController : ControllerBase
             return Unauthorized(new { error = "Please log in to upload a resume." });
         }
 
+        if (file.Length > 5_000_000 || file.FileName.Length > 180 || Path.GetFileName(file.FileName) != file.FileName)
+            return BadRequest(new { error = "Choose a resume under 5 MB with a valid file name." });
+        var analysis = await _aiService.ParseResumeToJsonAsync(file);
+        if (analysis == null) return BadRequest(new {error = "Upload a readable resume with experience or skills."});
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer);
+        await using var transaction = await LockProfile(candidate);
         var existingResumes = await _dbContext.CandidateResumes
-            .Where(r => r.CandidateId == candidate.CandidateId)
+            .Where(r => r.Slot != null && r.CandidateId == candidate.CandidateId)
             .ToListAsync();
 
         // Rule: candidates may keep at most 2 saved resume profiles.
+        var previous = existingResumes.SingleOrDefault(r => r.CandidateResumeId == replaceId);
+        if (replaceId.HasValue && previous == null) return NotFound();
+        var slot = previous?.Slot ?? (existingResumes.Any(r => r.Slot == 1) ? 2 : 1);
+        var selected = previous?.IsActive ?? existingResumes.Count == 0;
+        if (previous != null)
+        {
+            previous.Slot = null;
+            previous.IsActive = false;
+            existingResumes.Remove(previous);
+            await _dbContext.SaveChangesAsync();
+        }
         if (existingResumes.Count >= 2)
         {
             return StatusCode(StatusCodes.Status409Conflict, new
@@ -332,25 +356,17 @@ public class CandidateController : ControllerBase
             return BadRequest(new { error = "A resume with this file name already exists. Please rename your file or delete the previous version." });
         }
 
-        var analysis = await _aiService.ParseResumeToJsonAsync(file);
-        if (analysis == null)
-        {
-            return StatusCode(503, new { error = "The AI parsing service is currently experiencing high demand or failed to parse the resume. Please try again." });
-        }
-
-        // Storage constraint: only the AI-parsed JSON is persisted. The raw file bytes are never written to disk.
         var resume = new CandidateResume
         {
             CandidateId = candidate.CandidateId,
             FileName = trimmedFileName,
             FileExtension = extension,
             ParsedResumeJson = JsonSerializer.Serialize(analysis),
-            IsActive = existingResumes.Count == 0,
+            IsActive = selected, Slot = slot, Document = buffer.ToArray(),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
 
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
         try
         {
             _dbContext.CandidateResumes.Add(resume);
@@ -359,6 +375,8 @@ public class CandidateController : ControllerBase
             if (resume.IsActive)
             {
                 candidate.ActiveResumeId = resume.CandidateResumeId;
+                candidate.ResumeScore = analysis.Score;
+                candidate.Summary = analysis.Summary;
                 ApplyResumeDetailsToCandidate(candidate, analysis.Candidate);
                 var skills = (analysis.Skills ?? new List<string>())
                     .Where(skill => !string.IsNullOrWhiteSpace(skill))
@@ -405,7 +423,7 @@ public class CandidateController : ControllerBase
         }
 
         var resumes = await _dbContext.CandidateResumes
-            .Where(r => r.CandidateId == candidate.CandidateId)
+            .Where(r => r.Slot != null && r.CandidateId == candidate.CandidateId)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync();
 
@@ -443,7 +461,7 @@ public class CandidateController : ControllerBase
         }
 
         var resume = await _dbContext.CandidateResumes
-            .FirstOrDefaultAsync(r => r.CandidateResumeId == resumeId && r.CandidateId == candidate.CandidateId);
+            .FirstOrDefaultAsync(r => r.Slot != null && r.CandidateResumeId == resumeId && r.CandidateId == candidate.CandidateId);
 
         if (resume == null)
         {
@@ -485,8 +503,9 @@ public class CandidateController : ControllerBase
             return Unauthorized(new { error = "Please log in to select an active resume." });
         }
 
+        await using var transaction = await LockProfile(candidate);
         var resumes = await _dbContext.CandidateResumes
-            .Where(r => r.CandidateId == candidate.CandidateId)
+            .Where(r => r.Slot != null && r.CandidateId == candidate.CandidateId)
             .ToListAsync();
 
         var target = resumes.FirstOrDefault(r => r.CandidateResumeId == resumeId);
@@ -502,9 +521,10 @@ public class CandidateController : ControllerBase
         }
         candidate.ActiveResumeId = resumeId;
         candidate.UpdatedAt = DateTime.UtcNow;
-        ApplyResumeDetailsToCandidate(candidate, TryDeserializeResumeAnalysis(target.ParsedResumeJson)?.Candidate);
+        await SyncProfile(candidate, target);
 
         await _dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
         return Ok(new { success = true, activeResumeId = resumeId });
     }
 
@@ -522,8 +542,9 @@ public class CandidateController : ControllerBase
             return Unauthorized(new { error = "Please log in to delete a resume." });
         }
 
+        await using var transaction = await LockProfile(candidate);
         var target = await _dbContext.CandidateResumes
-            .FirstOrDefaultAsync(r => r.CandidateResumeId == resumeId && r.CandidateId == candidate.CandidateId);
+            .FirstOrDefaultAsync(r => r.Slot != null && r.CandidateResumeId == resumeId && r.CandidateId == candidate.CandidateId);
 
         if (target == null)
         {
@@ -531,18 +552,20 @@ public class CandidateController : ControllerBase
         }
 
         bool wasActive = target.IsActive;
-        _dbContext.CandidateResumes.Remove(target);
+        target.Slot = null;
+        target.IsActive = false;
 
         if (wasActive)
         {
             candidate.ActiveResumeId = null;
+            candidate.Discoverable = false;
         }
         await _dbContext.SaveChangesAsync();
 
         if (wasActive)
         {
             var fallback = await _dbContext.CandidateResumes
-                .Where(r => r.CandidateId == candidate.CandidateId)
+                .Where(r => r.Slot != null && r.CandidateId == candidate.CandidateId)
                 .OrderBy(r => r.CreatedAt)
                 .FirstOrDefaultAsync();
 
@@ -550,10 +573,12 @@ public class CandidateController : ControllerBase
             {
                 fallback.IsActive = true;
                 candidate.ActiveResumeId = fallback.CandidateResumeId;
+                await SyncProfile(candidate, fallback);
                 await _dbContext.SaveChangesAsync();
             }
         }
 
+        await transaction.CommitAsync();
         return Ok(new { success = true, deletedResumeId = resumeId });
     }
 
@@ -585,7 +610,7 @@ public class CandidateController : ControllerBase
         }
 
         var activeResume = await _dbContext.CandidateResumes
-            .FirstOrDefaultAsync(r => r.CandidateResumeId == candidate.ActiveResumeId);
+            .FirstOrDefaultAsync(r => r.Slot != null && r.CandidateId == candidate.CandidateId && r.CandidateResumeId == candidate.ActiveResumeId);
 
         if (activeResume == null)
         {
@@ -647,6 +672,7 @@ public class CandidateController : ControllerBase
                 jobId = job.JobId,
                 jobTitle = job.Title,
                 companyName = job.CompanyName,
+                source = job.CompanyName == "SkillForge Inc" && job.JobId <= 5 ? "Synthetic demo" : "Saved external listing",
                 location = job.Location,
                 workMode = job.WorkMode,
                 applyUrl = string.IsNullOrWhiteSpace(job.ApplyUrl) ? "" : job.ApplyUrl,
@@ -662,12 +688,39 @@ public class CandidateController : ControllerBase
 
     // Syncs contact/profile fields onto the Candidate row from the active resume's AI-parsed details,
     // so recruiter contact-reveal (post-selection) has real data instead of empty strings.
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockProfile(Candidate candidate)
+    {
+        var tx = await _dbContext.Database.BeginTransactionAsync();
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(501,{candidate.CandidateId})");
+        await _dbContext.Entry(candidate).ReloadAsync();
+        return tx;
+    }
+
+    private async Task SyncProfile(Candidate candidate, CandidateResume resume)
+    {
+        var parsed = TryDeserializeResumeAnalysis(resume.ParsedResumeJson)!;
+        ApplyResumeDetailsToCandidate(candidate, parsed.Candidate);
+        candidate.ResumeScore = parsed.Score;
+        candidate.Summary = parsed.Summary;
+        candidate.SetSkillsFromList(parsed.Skills);
+        await SyncAggregatedCandidateSkillRowAsync(candidate);
+    }
+
+    [HttpGet("resumes/{id:int}/assessment")]
+    public async Task<IActionResult> Assessment(int id)
+    {
+        var candidate = await GetOrCreateCandidateForCurrentUserAsync();
+        var json = await _dbContext.CandidateResumes.Where(r => r.CandidateId == candidate.CandidateId &&
+            r.Slot != null && r.CandidateResumeId == id).Select(r => r.ParsedResumeJson).SingleOrDefaultAsync();
+        return json == null ? NotFound() : Ok(TryDeserializeResumeAnalysis(json));
+    }
+
     private static void ApplyResumeDetailsToCandidate(Candidate candidate, CandidateDetails? details)
     {
         if (details == null) return;
 
         if (!string.IsNullOrWhiteSpace(details.Name)) candidate.Name = details.Name;
-        if (!string.IsNullOrWhiteSpace(details.Email)) candidate.Email = details.Email;
+        // Keep the verified account contact separate from untrusted document text.
         if (!string.IsNullOrWhiteSpace(details.Phone)) candidate.Phone = details.Phone;
         if (!string.IsNullOrWhiteSpace(details.Location)) candidate.Location = details.Location;
         if (!string.IsNullOrWhiteSpace(details.HighestQualification)) candidate.HighestQualification = details.HighestQualification;
@@ -680,7 +733,7 @@ public class CandidateController : ControllerBase
         var existingRows = await _dbContext.CandidateSkills
             .Where(skill => skill.CandidateId == candidate.CandidateId)
             .ToListAsync();
-        _dbContext.CandidateSkills.RemoveRange(existingRows);
+        if (existingRows.Count != 0) return; // Existing legacy proficiency records are historical.
 
         if (!string.IsNullOrWhiteSpace(candidate.SkillsList))
         {

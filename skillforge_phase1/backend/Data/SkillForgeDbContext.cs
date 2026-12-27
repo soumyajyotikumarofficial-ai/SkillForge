@@ -29,9 +29,19 @@ public class SkillForgeDbContext : DbContext
     public DbSet<CompanyCareer> CompanyCareers { get; set; }
 
     public DbSet<EmailAuditLog> EmailAuditLogs { get; set; }
+    public DbSet<ProjectPlanVersion> PlanVersions => Set<ProjectPlanVersion>();
+    public DbSet<JobApplication> Applications => Set<JobApplication>();
+    public DbSet<ApplicationEvent> ApplicationEvents => Set<ApplicationEvent>();
+    public DbSet<MailChallenge> Challenges => Set<MailChallenge>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<JobApplication>().HasOne(a => a.Resume).WithMany().HasForeignKey(a => a.ResumeVersionId);
+        modelBuilder.Entity<JobApplication>().HasIndex(a => new { a.JobId, a.CandidateId }).IsUnique();
+        modelBuilder.Entity<CandidateResume>().HasIndex(r => new { r.CandidateId, r.Slot }).IsUnique();
+        modelBuilder.Entity<AccountCredential>().Property(a => a.SessionVersion).IsConcurrencyToken();
+        modelBuilder.Entity<Recruiter>().Property(a => a.Verification).IsConcurrencyToken();
 
         // ===== USER CONFIGURATION =====
         modelBuilder.Entity<User>()
@@ -139,7 +149,7 @@ public class SkillForgeDbContext : DbContext
             .HasKey(r => r.CandidateResumeId);
 
         modelBuilder.Entity<CandidateResume>()
-            .HasIndex(r => new { r.CandidateId, r.FileName })
+            .HasIndex(r => new { r.CandidateId, r.FileName }).HasFilter("\"Slot\" IS NOT NULL")
             .IsUnique();
 
         modelBuilder.Entity<CandidateResume>()

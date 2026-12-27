@@ -55,6 +55,7 @@ public class ApifyJobService
     {
         var discoveredJobs = new List<ApifyJobResult>();
 
+        if (_config.GetValue<bool>("Demo:Enabled") || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing") return discoveredJobs;
         var apiToken = _config["Apify:ApiToken"];
         var actorId = _config["Apify:ActorId"] ?? "misceres~indeed-scraper";
         var baseUrl = _config["Apify:BaseUrl"] ?? "https://api.apify.com/v2";
@@ -70,7 +71,8 @@ public class ApifyJobService
             _logger.LogInformation("🔄 [APIFY] Initializing live synchronization process for query: '{Query}' in '{Location}, {Country}'", searchQuery, location, country);
 
             var client = _httpFactory.CreateClient();
-            var requestUrl = $"{baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={Uri.EscapeDataString(apiToken)}";
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",apiToken);
+            var requestUrl = $"{baseUrl}/acts/{actorId}/run-sync-get-dataset-items";
 
             // Defensive input shape: covers the commonly used field names across Apify job-scraper actors.
             // followApplyRedirects makes the Indeed scraper follow its own redirect chain and return the

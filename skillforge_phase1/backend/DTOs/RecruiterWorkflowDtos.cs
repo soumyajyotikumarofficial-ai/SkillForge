@@ -40,6 +40,12 @@ public class CompanyDescriptionPreviewResponseDto
 
 public class CreateProjectHiringRequestDto
 {
+    public string ProjectName { get; set; } = "";
+    public string? Budget { get; set; }
+    public string? ExistingTeam { get; set; }
+    public string? Scale { get; set; }
+    public string? Deliverables { get; set; }
+    public string? Compliance { get; set; }
     public string ProjectDescription { get; set; } = "";
     public string TechStack { get; set; } = "";
     public string CompanyType { get; set; } = "";
@@ -77,6 +83,7 @@ public class ProjectTalentGapResponseDto
 
 public class ApproveTeamBreakdownDto
 {
+    public int Revision { get; set; }
     /// <summary>Optional recruiter-adjusted team breakdown text. When omitted, the AI suggestion is approved as-is.</summary>
     public string? AdjustedTeamBreakdown { get; set; }
 }
@@ -86,6 +93,8 @@ public class ApproveTeamBreakdownDto
 /// <summary>Ranked candidate result surfaced to the recruiter BEFORE manual selection. Contact details are withheld.</summary>
 public class RankedCandidateDto
 {
+    public int ResumeVersionId { get; set; }
+    public string Source { get; set; } = "";
     public int ShortlistId { get; set; }
     public int CandidateId { get; set; }
     public string TeamRole { get; set; } = "";

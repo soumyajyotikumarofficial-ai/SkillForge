@@ -81,22 +81,31 @@ public class RecruiterProjectController : ControllerBase
                 }
             });
         }
-        if (request.RequiredSkills == null || request.RequiredSkills.All(string.IsNullOrWhiteSpace))
-        {
-            return BadRequest(new { error = "At least one primary required skill must be provided before team planning." });
-        }
-        if (request.ProjectDeadline <= DateTime.UtcNow.Date)
+        if (string.IsNullOrWhiteSpace(request.ProjectName) || request.ProjectName.Length > 160 ||
+            request.TechStack.Length > 1500 || request.TechStack.Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Length is 0 or > 50 ||
+            JsonSerializer.Serialize(request).Length > 18000)
+            return BadRequest(new { error = "Provide a project name, concise scope and up to 50 technologies." });
+        request.ProjectDeadline = DateTime.SpecifyKind(request.ProjectDeadline, DateTimeKind.Utc);
+        request.RequiredSkills ??= [];
+        if (request.ProjectDeadline <= DateTime.UtcNow)
         {
             return BadRequest(new { error = "ProjectDeadline must be a future date." });
         }
 
+        var company = await _dbContext.Recruiters.Where(r => r.Id == recruiterId).Select(r => r.CompanyName).SingleAsync();
+        if (!string.Equals(request.CompanyName.Trim(),company,StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Use the company on your recruiter profile." });
         var jobContext = $"Project: {request.ProjectDescription}. Tech stack: {request.TechStack}. Company type: {request.CompanyType}. Role: {request.Role}. Required skills: {string.Join(", ", request.RequiredSkills)}.";
         var companyDescription = await _companyDescriptionService.GenerateCompanyDescriptionAsync(request.CompanyName, jobContext);
-        var teamBreakdown = await _teamPlannerService.GenerateTeamBreakdownAsync(request.ProjectDescription, request.TechStack, request.ProjectDeadline, request.CompanyName, request.CompanyType);
+        var brief = JsonSerializer.Serialize(new { request.ProjectName, request.ProjectDescription,
+            request.Budget, request.ExistingTeam, request.Scale, request.Deliverables, request.Compliance,
+            request.RequiredSkills, request.Role }, JsonSerializerOptions.Web);
+        var teamBreakdown = await _teamPlannerService.GenerateTeamBreakdownAsync(brief, request.TechStack, request.ProjectDeadline, request.CompanyName, request.CompanyType);
 
         var projectRequest = new ProjectHiringRequest
         {
             RecruiterId = recruiterId.Value,
+            ProjectName = request.ProjectName.Trim(), BriefJson = brief,
             ProjectDescription = request.ProjectDescription.Trim(),
             TechStack = request.TechStack.Trim(),
             Role = request.Role?.Trim() ?? "",
@@ -105,7 +114,7 @@ public class RecruiterProjectController : ControllerBase
             SalaryRange = request.SalaryRange?.Trim(),
             WorkModes = string.Join(",", request.WorkModes ?? new()),
             Locations = string.Join(",", request.Locations ?? new()),
-            CompanyName = request.CompanyName.Trim(),
+            CompanyName = company,
             ProjectDeadline = request.ProjectDeadline,
             CompanyDescription = companyDescription,
             TeamBreakdownJson = teamBreakdown,
@@ -113,7 +122,7 @@ public class RecruiterProjectController : ControllerBase
             CreatedAt = DateTime.UtcNow
         };
 
-        _dbContext.ProjectHiringRequests.Add(projectRequest);
+        _dbContext.PlanVersions.Add(new ProjectPlanVersion { Project = projectRequest, Revision = 1, Content = teamBreakdown });
         await _dbContext.SaveChangesAsync();
 
         return Ok(new ProjectHiringRequestResponseDto
@@ -129,6 +138,7 @@ public class RecruiterProjectController : ControllerBase
         });
     }
 
+    [Authorize(Policy = "Verified")]
     [HttpGet("{id:int}/talent-gaps")]
     public async Task<IActionResult> GetTalentGap(int id)
     {
@@ -136,7 +146,7 @@ public class RecruiterProjectController : ControllerBase
         if (recruiterId == null) return Unauthorized(new { error = "Invalid recruiter session." });
 
         var projectRequest = await _dbContext.ProjectHiringRequests
-            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value);
+            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value && p.CompanyName == p.Recruiter!.CompanyName);
         if (projectRequest == null) return NotFound(new { error = "Project request not found." });
 
         var requiredSkills = projectRequest.RequiredSkills
@@ -152,7 +162,7 @@ public class RecruiterProjectController : ControllerBase
             WorkModes = projectRequest.WorkModes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList()
         };
 
-        var qualifiedCount = (await _candidateMatchingService.MatchCandidatesAsync(criteria, topN: int.MaxValue)).Count;
+        var qualifiedCount = (await _candidateMatchingService.MatchCandidatesAsync(criteria, topN: int.MaxValue)).Count(x => x.MissingSkills.Count == 0);
         return Ok(new ProjectTalentGapResponseDto
         {
             ProjectId = projectRequest.Id,
@@ -166,28 +176,91 @@ public class RecruiterProjectController : ControllerBase
         });
     }
 
-    // Step 2 gate: recruiter approves (or adjusts) the AI team suggestion before matching unlocks.
-    [HttpPost("{id:int}/approve-team")]
-    public async Task<IActionResult> ApproveTeamBreakdown(int id, [FromBody] ApproveTeamBreakdownDto request)
+    [HttpGet]
+    public async Task<IActionResult> Projects()
     {
-        var recruiterId = GetRecruiterId();
-        if (recruiterId == null) return Unauthorized(new { error = "Invalid recruiter session." });
+        var owner = GetRecruiterId();
+        return Ok(await _dbContext.ProjectHiringRequests.AsNoTracking()
+            .Where(p => p.RecruiterId == owner && p.Recruiter!.CompanyName == p.CompanyName)
+            .OrderByDescending(p => p.Id)
+            .Select(p => new {p.Id,p.ProjectName,p.ProjectDeadline,p.TeamBreakdownApproved}).ToListAsync());
+    }
 
-        var projectRequest = await _dbContext.ProjectHiringRequests
-            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value);
-        if (projectRequest == null) return NotFound(new { error = "Project request not found." });
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Details(int id)
+    {
+        var owner = GetRecruiterId();
+        var p = await _dbContext.ProjectHiringRequests.AsNoTracking().SingleOrDefaultAsync(p =>
+            p.Id == id && p.RecruiterId == owner && p.Recruiter!.CompanyName == p.CompanyName);
+        if (p == null) return NotFound();
+        var versions = await _dbContext.PlanVersions.AsNoTracking().Where(v => v.ProjectId == id)
+            .OrderByDescending(v => v.Revision).Select(v => new {v.Id,v.Revision,v.Content,v.CreatedAt,v.ApprovedAt}).ToListAsync();
+        var jobs = await _dbContext.CompanyJobRequests.Where(j => j.ProjectId == id && j.RecruiterId == owner)
+            .OrderBy(j => j.Id).Select(j => new {
+                j.Id,j.RoleTitle,j.Vacancies,j.PlanVersionId,j.NeedsReview,
+                state = (j.State == "Published" || j.State == "Paused") && j.Deadline <= DateTime.UtcNow ? "Expired" : j.State,
+                applicants = _dbContext.Applications.Count(a => a.JobId == j.Id && a.Status != "Withdrawn"),
+                shortlisted = _dbContext.Applications.Count(a => a.JobId == j.Id && (a.Status == "Shortlisted" || a.Status == "Interview Scheduled")),
+                selected = _dbContext.Applications.Count(a => a.JobId == j.Id && a.Status == "Selected")
+            }).ToListAsync();
+        return Ok(new {p.Id,p.ProjectName,p.ProjectDeadline,p.ProjectDescription,p.TechStack,p.BriefJson,
+            p.TeamBreakdownApproved,versions,jobs});
+    }
 
-        if (!string.IsNullOrWhiteSpace(request?.AdjustedTeamBreakdown))
+    [HttpPost("{id:int}/versions")]
+    public Task<IActionResult> SaveVersion(int id, ApproveTeamBreakdownDto request) => SavePlan(id,request,false);
+
+    [HttpPost("{id:int}/approve-team")]
+    public Task<IActionResult> ApproveTeamBreakdown(int id, ApproveTeamBreakdownDto request) => SavePlan(id,request,true);
+
+    private async Task<IActionResult> SavePlan(int id, ApproveTeamBreakdownDto request, bool approve)
+    {
+        var owner = GetRecruiterId();
+        await using var tx = await _dbContext.Database.BeginTransactionAsync();
+        await _dbContext.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(503,{id})");
+        var p = await _dbContext.ProjectHiringRequests.SingleOrDefaultAsync(p =>
+            p.Id == id && p.RecruiterId == owner && p.Recruiter!.CompanyName == p.CompanyName);
+        if (p == null) return NotFound();
+        var current = await _dbContext.PlanVersions.Where(v => v.ProjectId == id).OrderByDescending(v => v.Revision).FirstAsync();
+        if (current.Revision != request.Revision || p.TeamBreakdownApproved || p.ProjectDeadline <= DateTime.UtcNow)
+            return Conflict(new {error="The plan changed, was approved or has expired. Reload the project."});
+        var original = StaffingPlan.Read(current.Content,"Saved");
+        var changed = StaffingPlan.Read(request.AdjustedTeamBreakdown ?? current.Content,"Edited");
+        if (original == null || changed == null)
+            return BadRequest(new {error="Use distinct role names, positive whole headcounts, valid experience and at least one skill per role. Older plans need a new analysis."});
+        if (JsonSerializer.Serialize(changed.Team) != JsonSerializer.Serialize(original.Team))
         {
-            projectRequest.TeamBreakdownJson = request.AdjustedTeamBreakdown.Trim();
+            var content = original.Resize(changed.Team,p.ProjectDeadline).Encode();
+            current = new ProjectPlanVersion {ProjectId=id,Revision=current.Revision+1,Content=content};
+            _dbContext.PlanVersions.Add(current);
+            p.TeamBreakdownJson = content;
+            await _dbContext.SaveChangesAsync();
         }
-        projectRequest.TeamBreakdownApproved = true;
-        await _dbContext.SaveChangesAsync();
-
-        return Ok(new { success = true, teamBreakdown = projectRequest.TeamBreakdownJson });
+        else if (!approve) return BadRequest(new {error="Edit the team before saving another revision."});
+        if (approve)
+        {
+            current.ApprovedAt = DateTime.UtcNow;
+            p.TeamBreakdownApproved = true;
+            foreach (var r in changed.Team)
+                _dbContext.CompanyJobRequests.Add(new CompanyJobRequest {
+                    ProjectId=id,PlanVersionId=current.Id,PlannedRole=r.Role,NeedsReview=true,
+                    RecruiterId=p.RecruiterId,CompanyName=p.CompanyName,RoleTitle=r.Role.Trim(),
+                    JobDescription=r.Responsibility,RequiredSkills=string.Join(", ",r.RequiredSkills),
+                    PreferredSkills=string.Join(", ",r.NiceToHaveSkills),TechnologyStack=p.TechStack,
+                    HiringType=r.MinimumYearsExperience==0 ? "Fresher" : "Experienced",
+                    MinYears=r.MinimumYearsExperience,MaxYears=r.PreferredYearsExperience,
+                    YearsOfExperience=$"{r.MinimumYearsExperience}+ years",Vacancies=r.Headcount,
+                    Locations=p.Locations,WorkModes=p.WorkModes,SalaryRange=p.SalaryRange,State="Draft"
+                });
+            await _dbContext.SaveChangesAsync();
+        }
+        await tx.CommitAsync();
+        return Ok(new {current.Revision,teamBreakdown=current.Content,approved=approve,
+            draftCount=approve ? changed.Team.Length : 0});
     }
 
     // Step 2 (continued): AI candidate matching, only unlocked once the team breakdown is approved.
+    [Authorize(Policy = "Verified")]
     [HttpGet("{id:int}/candidates")]
     public async Task<IActionResult> GetRankedCandidates(int id)
     {
@@ -195,7 +268,7 @@ public class RecruiterProjectController : ControllerBase
         if (recruiterId == null) return Unauthorized(new { error = "Invalid recruiter session." });
 
         var projectRequest = await _dbContext.ProjectHiringRequests
-            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value);
+            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value && p.CompanyName == p.Recruiter!.CompanyName);
         if (projectRequest == null) return NotFound(new { error = "Project request not found." });
 
         if (!projectRequest.TeamBreakdownApproved)
@@ -219,9 +292,11 @@ public class RecruiterProjectController : ControllerBase
         {
             var criteria = new CandidateMatchCriteria
             {
+                PreferredSkills = role.PreferredSkills,
+                SalaryRange = projectRequest.SalaryRange,
                 RoleTitle = role.Role,
                 RequiredSkills = role.RequiredSkills,
-                YearsOfExperience = role.MinimumYearsExperience > 0
+                YearsOfExperience = role.MinimumYearsExperience >= 0
                     ? role.MinimumYearsExperience.ToString()
                     : MinimumYearsForSeniority(role.Seniority).ToString(),
                 Locations = projectRequest.Locations.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
@@ -233,7 +308,7 @@ public class RecruiterProjectController : ControllerBase
             foreach (var match in matches)
             {
                 var candidate = await _dbContext.Candidates.FindAsync(match.CandidateId);
-                if (candidate == null) continue;
+                if (candidate == null || !candidate.Discoverable) continue;
 
                 var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
                     s.WorkflowType == HiringWorkflowType.Project
@@ -264,6 +339,7 @@ public class RecruiterProjectController : ControllerBase
                 ranked.Add(new RankedCandidateDto
                 {
                     ShortlistId = shortlist.Id,
+                    ResumeVersionId = match.ResumeVersionId, Source = match.Source,
                     CandidateId = candidate.CandidateId,
                     TeamRole = role.Role,
                     Name = candidate.Name,
@@ -309,6 +385,7 @@ public class RecruiterProjectController : ControllerBase
     }
 
     // Step 2 finale: manual selection reveals contact info and fires the shortlisting email.
+    [Authorize(Policy = "Verified")]
     [HttpPost("{id:int}/candidates/{candidateId:int}/select")]
     public async Task<IActionResult> SelectCandidate(int id, int candidateId, [FromBody] SelectProjectCandidateDto request)
     {
@@ -316,11 +393,11 @@ public class RecruiterProjectController : ControllerBase
         if (recruiterId == null) return Unauthorized(new { error = "Invalid recruiter session." });
 
         var projectRequest = await _dbContext.ProjectHiringRequests
-            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value);
+            .FirstOrDefaultAsync(p => p.Id == id && p.RecruiterId == recruiterId.Value && p.CompanyName == p.Recruiter!.CompanyName);
         if (projectRequest == null) return NotFound(new { error = "Project request not found." });
 
         var candidate = await _dbContext.Candidates.FindAsync(candidateId);
-        if (candidate == null) return NotFound(new { error = "Candidate not found." });
+        if (candidate == null || !candidate.Discoverable) return NotFound(new { error = "Candidate not found." });
 
         var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
             s.WorkflowType == HiringWorkflowType.Project
@@ -402,6 +479,8 @@ public class RecruiterProjectController : ControllerBase
         public int MinimumYearsExperience { get; set; }
         [JsonPropertyName("required_skills")]
         public System.Collections.Generic.List<string> RequiredSkills { get; set; } = new();
+        [JsonPropertyName("nice_to_have_skills")]
+        public string[] PreferredSkills { get; set; } = [];
         public string Responsibility { get; set; } = "";
     }
 }

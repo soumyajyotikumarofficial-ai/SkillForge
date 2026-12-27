@@ -15,9 +15,10 @@ namespace SkillForge.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
+[Authorize(Policy = "Verified")]
 public class RecruitmentEmailController : ControllerBase
 {
+    private int CurrentRecruiterId => int.TryParse(User.FindFirst("recruiterId")?.Value, out var id) && id > 0 ? id : -1;
     private readonly SkillForgeDbContext _context;
     private readonly IEmailService _emailService;
     private readonly ILogger<RecruitmentEmailController> _logger;
@@ -49,14 +50,17 @@ public class RecruitmentEmailController : ControllerBase
         {
             // Fetch the job request
             var jobRequest = _context.CompanyJobRequests
-                .FirstOrDefault(j => j.Id == companyJobRequestId);
+                .FirstOrDefault(j => j.RecruiterId == CurrentRecruiterId && j.Id == companyJobRequestId && j.CompanyName == j.Recruiter!.CompanyName);
             
             if (jobRequest == null)
                 return NotFound(new ErrorResponse { Message = "Company job request not found" });
 
             // Fetch the candidate
+            if (!_context.CandidateShortlists.Any(s => s.CompanyJobRequestId == companyJobRequestId && s.CandidateId == candidateId && s.IsSelected))
+                return Forbid();
+
             var candidate = _context.Candidates
-                .FirstOrDefault(c => c.CandidateId == candidateId);
+                .FirstOrDefault(c => c.CandidateId == candidateId && c.Discoverable);
             
             if (candidate == null)
                 return NotFound(new ErrorResponse { Message = "Candidate not found" });
@@ -154,14 +158,17 @@ public class RecruitmentEmailController : ControllerBase
         {
             // Fetch the project request
             var projectRequest = _context.ProjectHiringRequests
-                .FirstOrDefault(p => p.Id == projectHiringRequestId);
+                .FirstOrDefault(p => p.RecruiterId == CurrentRecruiterId && p.Id == projectHiringRequestId && p.CompanyName == p.Recruiter!.CompanyName);
             
             if (projectRequest == null)
                 return NotFound(new ErrorResponse { Message = "Project hiring request not found" });
 
             // Fetch the candidate
+            if (!_context.CandidateShortlists.Any(s => s.ProjectHiringRequestId == projectHiringRequestId && s.CandidateId == candidateId && s.IsSelected))
+                return Forbid();
+
             var candidate = _context.Candidates
-                .FirstOrDefault(c => c.CandidateId == candidateId);
+                .FirstOrDefault(c => c.CandidateId == candidateId && c.Discoverable);
             
             if (candidate == null)
                 return NotFound(new ErrorResponse { Message = "Candidate not found" });
@@ -255,7 +262,9 @@ public class RecruitmentEmailController : ControllerBase
         try
         {
             var shortlist = _context.CandidateShortlists
-                .FirstOrDefault(s => s.Id == shortlistId);
+                .FirstOrDefault(s => s.Id == shortlistId &&
+                    (_context.CompanyJobRequests.Any(j => j.Id == s.CompanyJobRequestId && j.RecruiterId == CurrentRecruiterId) ||
+                     _context.ProjectHiringRequests.Any(p => p.Id == s.ProjectHiringRequestId && p.RecruiterId == CurrentRecruiterId)));
             
             if (shortlist == null)
                 return NotFound(new ErrorResponse { Message = "Shortlist entry not found" });
@@ -265,7 +274,7 @@ public class RecruitmentEmailController : ControllerBase
                     (shortlist.CompanyJobRequestId.HasValue && l.CompanyJobRequestId == shortlist.CompanyJobRequestId) ||
                     (shortlist.ProjectHiringRequestId.HasValue && l.ProjectHiringRequestId == shortlist.ProjectHiringRequestId)
                 )
-                .Where(l => l.CandidateId == shortlist.CandidateId)
+                .Where(l => l.RecruiterId == CurrentRecruiterId && l.CandidateId == shortlist.CandidateId)
                 .OrderByDescending(l => l.SentAt)
                 .ToList();
 
@@ -291,7 +300,7 @@ public class RecruitmentEmailController : ControllerBase
         try
         {
             var logs = _context.EmailAuditLogs
-                .Where(l => l.RecruiterId == recruiterId)
+                .Where(l => l.RecruiterId == CurrentRecruiterId && l.RecruiterId == recruiterId)
                 .OrderByDescending(l => l.SentAt)
                 .ToList();
 

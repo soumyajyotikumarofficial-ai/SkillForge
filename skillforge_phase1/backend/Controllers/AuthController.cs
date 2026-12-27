@@ -100,7 +100,7 @@ public class AuthController : ControllerBase
         }
 
         _logger.LogInformation("Registered new user {Email} with role {Role}", normalizedEmail, role);
-        return Ok(new { success = true, userId = credential.Id, username = credential.Username, role = credential.Role, candidateId = candidate.CandidateId });
+        return Ok(new { success = true, userId = credential.Id, username = credential.Username, role = "Candidate", candidateId = candidate.CandidateId });
     }
 
     [HttpPost("login")]
@@ -117,7 +117,7 @@ public class AuthController : ControllerBase
         var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
         var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
             (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
-            && c.Role == "Candidate");
+            && c.CandidateProfile != null);
 
         if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
         {
@@ -125,7 +125,7 @@ public class AuthController : ControllerBase
         }
 
         var token = GenerateJwtToken(credential);
-        return Ok(new { success = true, token, userId = credential.Id, username = credential.Username, role = credential.Role });
+        return Ok(new { success = true, token, userId = credential.Id, username = credential.Username, role = "Candidate" });
     }
 
     private string GenerateJwtToken(AccountCredential credential)
@@ -140,10 +140,11 @@ public class AuthController : ControllerBase
 
         var claims = new[]
         {
+            new Claim("sv", credential!.SessionVersion.ToString()),
             new Claim(ClaimTypes.NameIdentifier, credential.Id.ToString()),
             new Claim(ClaimTypes.Name, credential.Username),
             new Claim(ClaimTypes.Email, credential.Email),
-            new Claim(ClaimTypes.Role, credential.Role)
+            new Claim(ClaimTypes.Role, "Candidate")
         };
 
         var token = new JwtSecurityToken(

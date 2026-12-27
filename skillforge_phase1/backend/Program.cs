@@ -9,12 +9,33 @@ using SkillForge.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Accept the root .env names used by run-backend.ps1 as well as ASP.NET nested keys.
+foreach (var (key, alias) in new (string, string)[] {
+    ("Jwt:Key","JWT_KEY"), ("Gemini:ApiKey","GEMINI_API_KEY"), ("Gemini:Endpoint","GEMINI_ENDPOINT"),
+    ("Apify:ApiToken","APIFY_API_TOKEN"), ("Google:ClientId","GOOGLE_CLIENT_ID"),
+    ("Email:SenderEmail","EMAIL_SENDER"), ("Email:SenderPassword","EMAIL_PASSWORD"),
+    ("Smtp:Host","SMTP_HOST"), ("Smtp:From","SMTP_FROM"), ("Smtp:Username","SMTP_USERNAME"),
+    ("Smtp:Password","SMTP_PASSWORD"), ("Smtp:Port","SMTP_PORT")
+})
+{
+    if (string.IsNullOrWhiteSpace(builder.Configuration[key]) && !string.IsNullOrWhiteSpace(builder.Configuration[alias]))
+        builder.Configuration[key] = builder.Configuration[alias];
+}
+var demo = builder.Configuration.GetValue<bool>("Demo:Enabled");
+if (demo)
+{
+    var connection = new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("DefaultConnection"));
+    if (!builder.Environment.IsDevelopment() || connection.Database != "skillforge_demo" ||
+        connection.Host is not ("localhost" or "127.0.0.1") || builder.Configuration["Demo:Password"] is not { Length: >= 12 })
+        throw new InvalidOperationException("Demo requires Development, a local skillforge_demo database and a private Demo__Password of 12 or more characters.");
+}
+
 // ===== ENFORCE SYSTEM NETWORK BINDING HUB =====
 var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "10000");
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Listen(IPAddress.Any, port);
+    options.Listen(demo || builder.Environment.IsEnvironment("Testing") ? IPAddress.Loopback : IPAddress.Any, port);
 });
 
 // ===== REGISTER MVC FRAMEWORK ENGINE BINDINGS =====
@@ -42,7 +63,7 @@ builder.Services.AddScoped<CandidateSeedDataService>();
 builder.Services.AddScoped<CompanyCareerSeedDataService>();
 builder.Services.AddScoped<ICandidateMatchingService, CandidateMatchingService>();
 builder.Services.AddSingleton<LiveJobFetcherService>();
-builder.Services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<LiveJobFetcherService>());
+if (!demo && !builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<LiveJobFetcherService>());
 
 // Email and credential encryption services
 builder.Services.AddScoped<IEmailService, GmailSmtpService>();
@@ -74,6 +95,18 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                var user = ctx.Principal!;
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<SkillForgeDbContext>();
+                if (!int.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ||
+                    !int.TryParse(user.FindFirst("sv")?.Value ?? "0", out var version) ||
+                    !await db.AccountCredentials.AnyAsync(a => a.Id == id && a.SessionVersion == version))
+                    ctx.Fail("Session expired.");
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
@@ -88,7 +121,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 // ===== CROSS ORIGIN COMPONENT POOL SETUP =====
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options => options.AddPolicy("Verified", policy =>
+    policy.RequireRole("Recruiter").RequireAssertion(async ctx =>
+    {
+        if (ctx.Resource is not HttpContext http ||
+            !int.TryParse(ctx.User.FindFirst("recruiterId")?.Value, out var recruiter) ||
+            !int.TryParse(ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id))
+            return false;
+        return await http.RequestServices.GetRequiredService<SkillForgeDbContext>().Recruiters
+            .AnyAsync(r => r.Id == recruiter && r.CredentialId == id &&
+                r.Verification == "Verified" && r.Credential!.EmailVerified);
+    })));
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -136,6 +179,7 @@ app.UseAuthorization();
 
 // 4. Map the API endpoints to their controllers
 app.MapControllers();
+app.MapGet("/api/mode", () => new { demo });
 
 // ===== DATABASE SEED & ASSURANCE INITIALIZATION WITH STARTUP SYNC =====
 using (var scope = app.Services.CreateScope())
@@ -150,15 +194,12 @@ using (var scope = app.Services.CreateScope())
         db.Database.Migrate();
         logger.LogInformation("✅ Database initialized successfully");
 
-        // Seed candidates with rich data
-        var seedService = services.GetRequiredService<CandidateSeedDataService>();
-        seedService.SeedCandidatesAsync().Wait();
-        logger.LogInformation("✅ Candidate seed data completed");
-
-        // Seed company career pages
-        var companySeedService = services.GetRequiredService<CompanyCareerSeedDataService>();
-        companySeedService.SeedCompanyCareersAsync().Wait();
-        logger.LogInformation("✅ Company career pages seeded");
+        if (!app.Environment.IsEnvironment("Testing"))
+        {
+            if (demo) await DemoData.Initialize(db,app.Configuration["Demo:Password"]!);
+            var companySeedService = services.GetRequiredService<CompanyCareerSeedDataService>();
+            await companySeedService.SeedCompanyCareersAsync();
+        }
     }
     catch (Exception ex)
     {

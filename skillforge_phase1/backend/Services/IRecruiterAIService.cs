@@ -24,6 +24,9 @@ public interface IProjectTeamPlannerService
 /// <summary>Search criteria used to rank candidate resumes against a recruiter's hiring request.</summary>
 public class CandidateMatchCriteria
 {
+    public string[] PreferredSkills { get; set; } = [];
+    public int? NoticeDays { get; set; }
+    public string? SalaryRange { get; set; }
     public string RoleTitle { get; set; } = "";
     public List<string> RequiredSkills { get; set; } = new();
     public string YearsOfExperience { get; set; } = "";
@@ -33,6 +36,8 @@ public class CandidateMatchCriteria
 
 public class RecruiterCandidateMatchResult
 {
+    public int ResumeVersionId { get; set; }
+    public string Source { get; set; } = "";
     public int CandidateId { get; set; }
     public string CandidateName { get; set; } = "";
     public int MatchScore { get; set; }

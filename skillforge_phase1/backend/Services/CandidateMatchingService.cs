@@ -95,6 +95,7 @@ public class CandidateMatchingService : ICandidateMatchingService
 
             // Get all candidates and filter by hard rules
             var candidates = await _context.Candidates
+                .Where(c => c.Discoverable && c.ActiveResumeId != null)
                 .Where(c => c.Availability != "Not Available")
                 .ToListAsync();
 

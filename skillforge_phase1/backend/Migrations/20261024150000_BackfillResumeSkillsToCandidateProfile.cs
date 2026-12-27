@@ -47,13 +47,13 @@ public partial class BackfillResumeSkillsToCandidateProfile : Migration
             FROM aggregated
             WHERE candidate."CandidateId" = aggregated."CandidateId";
 
-            DELETE FROM "CandidateSkills";
+            -- Preserve legacy IDs and proficiency ratings.
 
             INSERT INTO "CandidateSkills" ("CandidateId", "SkillName", "Proficiency")
             SELECT candidate."CandidateId", candidate."SkillsList", 3
             FROM "Candidates"
             AS candidate
-            WHERE NULLIF(trim(candidate."SkillsList"), '') IS NOT NULL;
+            WHERE NULLIF(trim(candidate."SkillsList"), '') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "CandidateSkills" old WHERE old."CandidateId" = candidate."CandidateId");
             """);
     }
 

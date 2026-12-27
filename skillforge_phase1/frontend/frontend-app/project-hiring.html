@@ -454,6 +454,20 @@
                 flex-direction: column;
             }
         }
+        .saved-plans {margin-bottom:20px}
+        .saved-plans select,.plan-panel input[type=number] {width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;color:inherit;background:var(--bg-card,#fff)}
+        .plan-panel input[type=number] {min-width:72px}
+        .plan-panel [hidden] {display:none!important}
+        .plan-panel .row {display:flex;gap:10px;flex-wrap:wrap}
+        .plan-panel .row button {flex:1;min-width:165px}
+        #planStatus,#progress {margin-top:12px;line-height:1.7}
+        #progress a {color:var(--primary,#5148e5);font-weight:600}
+        #projectForm summary {cursor:pointer;margin:12px 0}
+        #progress progress {accent-color:var(--primary,#5148e5);max-width:100%}
+        .plan-panel {min-width:0}
+        .plan-panel td {overflow-wrap:anywhere}
+        .saved-plans .field {min-width:0}
+        @media(max-width:650px){.project-header-actions{flex-wrap:wrap}#recruiterName{display:none}}
     </style>
     <link rel="stylesheet" href="./src/brand.css">
     <script type="module" src="./src/theme.js"></script>
@@ -463,25 +477,32 @@
     <header>
         <strong><img class="sf-logo compact" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"><span class="project-hiring-label">Project Hiring</span></strong>
         <div class="project-header-actions">
-            <span id="recruiterName">Recruiter</span>
+            <a href="./recruiter-dashboard.html#hiring" style="color:inherit">Vacancies</a><span id="recruiterName">Recruiter</span>
             <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
         </div>
     </header>
     <main>
         <section class="intro">
             <h1>Plan the team for your project</h1>
-            <p>Project hiring uses the same company, role, skills, location, and compensation details as normal hiring,
-                with a project description and deadline added.</p>
+            <p>Describe what you need to ship. Review the staffing estimate and choose which roles to recruit for.</p>
+        </section>
+        <section class="panel saved-plans">
+            <div class="row">
+              <div class="field"><label for="projects">Saved projects</label><select id="projects"><option value="">New project</option></select></div>
+              <div class="field"><label for="versions">Plan history</label><select id="versions" disabled></select></div>
+            </div>
+            <div id="progress" aria-live="polite"></div>
         </section>
         <div class="layout">
             <section class="panel">
                 <h2>Project intake</h2>
                 <div id="message" class="message"></div>
                 <form id="projectForm">
-                    <div class="field"><label for="companyName">Company name</label><input id="companyName" required>
+                    <div class="field"><label for="projectName">Project name</label><input id="projectName" maxlength="160" required></div>
+                    <div class="field"><label for="companyName">Company name</label><input id="companyName" readonly required>
                     </div>
                     <div class="row">
-                        <div class="field"><label for="companyType">Company type</label><input id="companyType"
+                        <div class="field"><label for="companyType">Client type or industry</label><input id="companyType"
                                 placeholder="e.g. Startup, Enterprise, Fintech" required></div>
                         <div class="field"><label for="techStack">Tech stack, comma-separated</label><input
                                 id="techStack" placeholder="e.g. React, .NET, PostgreSQL, AWS" required></div>
@@ -491,13 +512,13 @@
                             placeholder="Describe the product, users, deliverables, and constraints."
                             required></textarea></div>
                     <div class="row">
-                        <div class="field"><label for="role">Primary role</label><input id="role"
+                        <div class="field"><label for="role">Priority role (optional)</label><input id="role"
                                 placeholder="e.g. Backend Engineer"></div>
-                        <div class="field"><label for="deadline">Project deadline</label><input id="deadline"
+                        <div class="field"><label for="deadline">Delivery deadline (from today)</label><input id="deadline"
                                 type="date" required></div>
                     </div>
-                    <div class="field"><label for="requiredSkills">Required skills, comma-separated</label><input
-                            id="requiredSkills" placeholder="e.g. C#, ASP.NET Core, PostgreSQL" required></div>
+                    <div class="field"><label for="requiredSkills">Additional skills (optional)</label><input
+                            id="requiredSkills" placeholder="e.g. C#, ASP.NET Core, PostgreSQL"></div>
                     <div class="row">
                         <div class="field"><label for="experience">Years of experience (optional)</label><input
                                 id="experience" placeholder="e.g. 3-5 years"></div>
@@ -512,6 +533,13 @@
                     </div>
                     <div class="field"><label for="locations">Locations, comma-separated</label><input id="locations"
                             placeholder="e.g. Bengaluru, Remote"></div>
+                    <details><summary>Budget, scale and delivery constraints</summary>
+                        <div class="field"><label for="budget">Budget and currency</label><input id="budget"></div>
+                        <div class="field"><label for="existingTeam">Existing team and available capacity</label><input id="existingTeam"></div>
+                        <div class="field"><label for="scale">Expected scale</label><input id="scale"></div>
+                        <div class="field"><label for="deliverables">Deliverables</label><input id="deliverables"></div>
+                        <div class="field"><label for="compliance">Compliance and constraints</label><input id="compliance"></div>
+                    </details>
                     <button class="primary" id="submitButton" type="submit">Analyze project and recommend team</button>
                 </form>
             </section>
@@ -545,8 +573,10 @@
                     </table>
                 </div>
                 <p class="plan-note" id="planNotes"></p>
-                <button class="primary" id="approveButton" type="button">Approve selected team and find
-                    candidates</button>
+                <div class="row"><button class="primary" id="saveVersion" type="button">Save revision</button>
+                <button class="primary" id="approveButton" type="button">Approve and create private drafts</button></div>
+                <button class="primary" id="matchProject" type="button" hidden>Find matching candidates</button>
+                <p id="planStatus" role="status"></p>
             </section>
             <section class="panel matches-panel" id="matchesPanel">
                 <h2>Matching candidates by post</h2>
@@ -562,7 +592,7 @@
         </div>
     </main>
     <script>
-        const BACKEND_PORTS = ['10000'];
+        const byId = id => document.getElementById(id);
         const recruiterRole = localStorage.getItem('role');
         if (!localStorage.getItem('token') || recruiterRole !== 'recruiter') {
             localStorage.clear();
@@ -571,13 +601,65 @@
         document.getElementById('recruiterName').textContent = localStorage.getItem('username') || 'Recruiter';
         document.getElementById('companyName').value = localStorage.getItem('companyName') || '';
 
-        async function request(endpoint, options, attempt = 0) {
-            try { return await fetch(`http://localhost:${BACKEND_PORTS[attempt]}/api${endpoint}`, options); }
-            catch (error) {
-                if (attempt + 1 < BACKEND_PORTS.length) return request(endpoint, options, attempt + 1);
-                throw new Error('No active backend service is available.');
+        async function request(endpoint, options = {}) {
+            return fetch('/api'+endpoint, { ...options, headers: {Authorization:'Bearer '+localStorage.token,...options.headers} });
+        }
+        async function jsonRequest(endpoint, options) {
+            const response=await request(endpoint,options);
+            const data=await response.json().catch(()=>null);
+            if(!response.ok) throw Error(data?.error || (response.status===403?'Complete verification in Manage hiring > Account first.':'Could not load project data.'));
+            return data;
+        }
+        let detail=null;
+        async function projects(selected='') {
+            const list=await jsonRequest('/recruiter/projects');
+            byId('projects').replaceChildren(new Option('New project',''), ...list.map(p=>new Option(p.projectName+' · '+(p.teamBreakdownApproved?'Approved':'In review'),p.id)));
+            byId('projects').value=selected;
+            if(selected) await openProject(selected);
+        }
+        async function openProject(id) {
+            byId('matchesPanel').classList.remove('show');
+            byId('planPanel').classList.remove('show');
+            byId('progress').replaceChildren();
+            byId('versions').replaceChildren();
+            byId('versions').disabled=true;
+            if(!id){ detail=null; latestProjectId=null; return; }
+            const data=await jsonRequest('/recruiter/projects/'+id);
+            if(String(id)!==byId('projects').value) return;
+            detail=data;
+            byId('versions').disabled=false;
+            for(const v of data.versions) byId('versions').add(new Option('Version '+v.revision+(v.approvedAt?' · Approved':'')+' · '+new Date(v.createdAt).toLocaleString(),v.revision));
+            displayVersion();
+            const panel=byId('progress');
+            const description=document.createElement('p');
+            description.textContent=data.projectName+' · '+data.techStack+' · Delivery '+new Date(data.projectDeadline).toLocaleDateString();
+            panel.append(description);
+            for(const job of data.jobs) {
+                const line=document.createElement('div');
+                const link=document.createElement('a');
+                link.href='./recruiter-dashboard.html#job-'+job.id;
+                link.textContent=job.roleTitle+' #'+job.id+' · '+job.state+(job.needsReview?' · Review draft':'');
+                const meter=document.createElement('progress');
+                meter.max=job.vacancies; meter.value=job.selected;
+                line.append(link,' · '+job.applicants+' applications · '+job.shortlisted+' shortlisted or interviewing · '+job.selected+'/'+job.vacancies+' selected ',meter);
+                panel.append(line);
             }
         }
+        function displayVersion() {
+            const v=detail.versions.find(x=>x.revision===Number(byId('versions').value));
+            const locked=detail.teamBreakdownApproved || v!==detail.versions[0];
+            renderPlan(v.content,detail.id);
+            for(const input of byId('rolesBody').querySelectorAll('input')) input.disabled=locked;
+            byId('approveButton').hidden=byId('saveVersion').hidden=locked;
+            byId('matchProject').hidden=!v.approvedAt;
+            byId('planStatus').textContent=locked?'Read-only plan.':'Edit counts and skills, then save a revision or approve.';
+        }
+        byId('projects').onchange=()=>openProject(byId('projects').value).catch(e=>showMessage(e.message,'error'));
+        byId('versions').onchange=displayVersion;
+        jsonRequest('/account').then(a=>{byId('companyName').value=a.company||'';return projects(location.hash.match(/^#project-(\d+)$/)?.[1]||'')}).catch(e=>showMessage(e.message,'error'));
+        jsonRequest('/mode').then(info=>{
+            if(info.demo) byId('recruiterName').textContent='Synthetic demo · Email off'
+        }).catch(()=>{});
         function values(selector) { return [...document.querySelectorAll(selector)].filter(input => input.checked).map(input => input.value); }
         let latestPlan = null;
         let latestProjectId = null;
@@ -604,13 +686,16 @@
             document.getElementById('planPanel').classList.add('show');
             document.getElementById('planMeta').textContent = `${latestPlan.project_summary?.complexity_level || 'Complexity not specified'} | ${latestPlan.total_headcount || roles.reduce((total, role) => total + (Number(role.count) || 0), 0)} people | ${latestPlan.project_summary?.feasibility || 'Feasibility not specified'}`;
             document.getElementById('feasibility').textContent = latestPlan.project_summary?.feasibility || '';
+            byId('planMeta').textContent+=' · '+(latestPlan.source||'Legacy plan')+' · '+(latestPlan.project_summary?.estimated_effort_person_months||0)+' person-months · Estimate only';
             const recommendations = (latestPlan.recommendations || []).map(recommendation => `<span class="phase">${escapeHtml(recommendation)}</span>`);
+            const phases = [...(latestPlan.milestones||[]),...(latestPlan.assumptions||[]).map(x=>'Assumption: '+x)].map(x=>`<span class="phase">${escapeHtml(x)}</span>`);
             const alternatives = (latestPlan.stack_alternatives || []).map(item => `<span class="phase">Stack option: ${escapeHtml(item.current_technology)} → ${escapeHtml(item.suggested_alternative)}. ${escapeHtml(item.reason)} Trade-off: ${escapeHtml(item.trade_off)}</span>`);
-            document.getElementById('phaseList').innerHTML = [...recommendations, ...alternatives].join('');
+            document.getElementById('phaseList').innerHTML = [...phases,...recommendations, ...alternatives].join('');
             const maxCount = Math.max(1, ...roles.map(role => Number(role.count) || 0));
             document.getElementById('barChart').innerHTML = roles.map(role => `<div class="bar-row"><span>${escapeHtml(role.role || 'Unnamed role')}</span><div class="bar-track"><div class="bar-fill" style="width:${((Number(role.count) || 0) / maxCount) * 100}%"></div></div><strong>${Number(role.count) || 0}</strong></div>`).join('');
-            document.getElementById('rolesBody').innerHTML = roles.map((role, roleIndex) => `<tr><td class="role-name">${escapeHtml(role.role || 'Unnamed role')}</td><td>${Number(role.count) || 0}</td><td>${escapeHtml(role.seniority || 'Not specified')}<br><small>${Number(role.minimum_years_experience) || 0}+ years</small></td><td><div class="skill-list">${(Array.isArray(role.skills) ? role.skills : []).map((skill, skillIndex) => `<label class="skill-choice"><input type="checkbox" data-role="${roleIndex}" data-skill="${skillIndex}" checked> ${escapeHtml(skill)}</label>`).join('') || '<span>None listed</span>'}</div></td><td>${escapeHtml(role.reason_for_headcount || role.responsibility || 'Recommended based on scope and timeline.')}</td><td><div class="decision"><label><input type="radio" name="role-${roleIndex}" value="yes" checked> Yes</label><label><input type="radio" name="role-${roleIndex}" value="no"> No</label></div></td></tr>`).join('');
-            document.getElementById('rolesBody').onchange = refreshStaffingSummary;
+            document.getElementById('rolesBody').innerHTML = roles.map((role, roleIndex) => `<tr><td class="role-name">${escapeHtml(role.role || 'Unnamed role')}</td><td><input type="number" aria-label="Headcount for ${escapeHtml(role.role)}" min="1" max="100" value="${Number(role.count)||1}" data-count="${roleIndex}"></td><td>${escapeHtml(role.seniority || 'Not specified')}<br><small>${Number(role.minimum_years_experience) || 0}+ years · preferred ${Number(role.preferred_years_experience)||0}</small></td><td><div class="skill-list">${(Array.isArray(role.skills) ? role.skills : []).map((skill, skillIndex) => `<label class="skill-choice"><input type="checkbox" data-role="${roleIndex}" data-skill="${skillIndex}" checked> ${escapeHtml(skill)}</label>`).join('') || '<span>None listed</span>'}</div></td><td><strong>${escapeHtml(role.priority)}</strong><br>${escapeHtml(role.responsibility)}<br>${escapeHtml(role.reason_for_headcount || role.responsibility || 'Recommended based on scope and timeline.')}</td><td><div class="decision"><label><input type="radio" name="role-${roleIndex}" value="yes" checked> Yes</label><label><input type="radio" name="role-${roleIndex}" value="no"> No</label></div></td></tr>`).join('');
+            byId('rolesBody').oninput = refreshStaffingSummary;
+            byId('rolesBody').onchange = refreshStaffingSummary;
             refreshStaffingSummary();
             document.getElementById('planNotes').textContent = [latestPlan.project_summary?.feasibility_reason, ...(latestPlan.warnings || []).map(warning => `Warning: ${warning}`)].filter(Boolean).join(' ');
         }
@@ -618,9 +703,16 @@
         function refreshStaffingSummary() {
             if (!latestPlan) return;
             const roles = Array.isArray(latestPlan.team) ? latestPlan.team : [];
+            const counts=roles.map((r,i)=>Number(document.querySelector(`[data-count="${i}"]`).value));
+            const max=Math.max(1,...counts);
+            byId('barChart').querySelectorAll('.bar-row').forEach((row,i)=>{
+                row.querySelector('strong').textContent=counts[i];
+                row.querySelector('.bar-fill').style.width=Math.max(0,100*counts[i]/max)+'%';
+                row.hidden=document.querySelector(`input[name="role-${i}"]:checked`)?.value!=='yes';
+            });
             const selectedRoles = roles.filter((role, roleIndex) => document.querySelector(`input[name="role-${roleIndex}"]:checked`)?.value === 'yes');
-            const seats = selectedRoles.reduce((total, role) => total + (Number(role.headcount) || 0), 0);
-            const requiredSkills = selectedRoles.reduce((total, role, roleIndex) => total + (role.required_skills || []).filter((_, skillIndex) => document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked).length, 0);
+            const seats = selectedRoles.reduce((total,role)=>total+counts[roles.indexOf(role)],0);
+            const requiredSkills = selectedRoles.reduce((total, role) => total + (role.required_skills || []).filter((_, skillIndex) => document.querySelector(`input[data-role="${roles.indexOf(role)}"][data-skill="${skillIndex}"]`)?.checked).length, 0);
             const totalSkills = selectedRoles.reduce((total, role) => total + (role.required_skills || []).length, 0);
             document.getElementById('staffingSummary').innerHTML = `
                 <article><strong>${selectedRoles.length}</strong><span>roles in scope</span></article>
@@ -630,13 +722,13 @@
             document.getElementById('skillsCoverageRows').innerHTML = roles.map((role, roleIndex) => {
                 const skills = Array.isArray(role.required_skills) ? role.required_skills : [];
                 const accepted = document.querySelector(`input[name="role-${roleIndex}"]:checked`)?.value === 'yes';
-                const selectedCount = skills.filter((_, skillIndex) => document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked).length;
+                const selectedCount = skills.filter((_, skillIndex) => document.querySelector(`input[data-role="${roles.indexOf(role)}"][data-skill="${skillIndex}"]`)?.checked).length;
                 const coverage = skills.length ? Math.round(selectedCount / skills.length * 100) : 0;
                 return `<div class="skills-coverage-row${accepted ? '' : ' is-excluded'}">
                     <div class="skills-coverage-heading"><strong>${escapeHtml(role.role || 'Unnamed role')}</strong><span>${accepted ? `${selectedCount}/${skills.length} skills` : 'Role excluded'}</span></div>
                     <div class="skills-coverage-track" role="progressbar" aria-label="${escapeHtml(role.role || 'Role')} skills retained" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${accepted ? coverage : 0}"><span style="width:${accepted ? coverage : 0}%"></span></div>
                     <div class="skills-coverage-chips">${skills.map((skill, skillIndex) => {
-                        const checked = document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked;
+                        const checked = document.querySelector(`input[data-role="${roles.indexOf(role)}"][data-skill="${skillIndex}"]`)?.checked;
                         return `<span class="${checked && accepted ? 'is-covered' : 'is-omitted'}">${escapeHtml(skill)}</span>`;
                     }).join('') || '<span class="coverage-empty">No required skills listed</span>'}</div>
                 </div>`;
@@ -653,6 +745,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
                     body: JSON.stringify({
+                        ...Object.fromEntries(['projectName','budget','existingTeam','scale','deliverables','compliance'].map(k=>[k,byId(k).value.trim()])),
                         companyName: document.getElementById('companyName').value.trim(),
                         companyType: document.getElementById('companyType').value.trim(),
                         techStack: document.getElementById('techStack').value.trim(),
@@ -666,44 +759,55 @@
                         projectDeadline: document.getElementById('deadline').value
                     })
                 });
-                const data = await response.json();
-                if (response.status === 401 || response.status === 403) {
+                const data = await response.json().catch(()=>({}));
+                if (response.status === 401) {
                     localStorage.clear();
                     window.location.href = './login.html';
                     return;
                 }
                 if (!response.ok) throw new Error(data.error || 'Project analysis could not be completed.');
                 showMessage('Project intake saved. Review the recommended team plan before matching candidates.', 'success');
-                renderPlan(data.teamBreakdown, data.id);
+                await projects(String(data.id));
             } catch (error) {
                 showMessage(error.message, 'error');
             } finally { button.disabled = false; }
         });
-        document.getElementById('approveButton').addEventListener('click', async () => {
-            if (!latestPlan || !latestProjectId) return;
-            const team = latestPlan.team || [];
-            latestPlan.team = team.filter((role, roleIndex) => document.querySelector(`input[name="role-${roleIndex}"]:checked`)?.value === 'yes').map((role) => {
-                const roleIndex = team.indexOf(role);
-                return { ...role, required_skills: (role.required_skills || []).filter((_, skillIndex) => document.querySelector(`input[data-role="${roleIndex}"][data-skill="${skillIndex}"]`)?.checked) };
+        async function commit(approve) {
+            if(!detail || !latestPlan || detail.teamBreakdownApproved) return;
+            const team=latestPlan.team.flatMap((role,i)=>{
+                if(document.querySelector(`input[name="role-${i}"]:checked`)?.value!=='yes') return [];
+                return [{...role,headcount:Number(document.querySelector(`[data-count="${i}"]`).value),
+                    required_skills:role.required_skills.filter((_,k)=>document.querySelector(`[data-role="${i}"][data-skill="${k}"]`).checked)}];
             });
-            latestPlan.total_headcount = latestPlan.team.reduce((total, role) => total + (Number(role.headcount) || 0), 0);
-            const button = document.getElementById('approveButton');
-            button.disabled = true;
+            const adjusted={...latestPlan,team,total_headcount:team.reduce((total,r)=>total+r.headcount,0)};
+            const id=latestProjectId;
+            byId('approveButton').disabled=byId('saveVersion').disabled=true;
             try {
-                const response = await request(`/recruiter/projects/${latestProjectId}/approve-team`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` }, body: JSON.stringify({ adjustedTeamBreakdown: JSON.stringify(latestPlan) }) });
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.error || 'The team plan could not be approved.');
-                showMessage('Team plan approved. Matching candidates by each accepted post.', 'success');
-                await loadCandidatesByRole();
-            } catch (error) { showMessage(error.message, 'error'); }
-            finally { button.disabled = false; }
-        });
+                const result=await jsonRequest('/recruiter/projects/'+id+(approve?'/approve-team':'/versions'),{
+                    method:'POST',headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({revision:detail.versions[0].revision,adjustedTeamBreakdown:JSON.stringify(adjusted)})
+                });
+                await projects(String(id));
+                byId('planStatus').textContent=approve?result.draftCount+' private drafts created. Review each vacancy in the project list above.':'Revision saved.';
+                if(approve) byId('progress').scrollIntoView({behavior:'smooth',block:'center'});
+            }catch(e){byId('planStatus').textContent=e.message}
+            finally{byId('approveButton').disabled=byId('saveVersion').disabled=false}
+        }
+        byId('saveVersion').onclick=()=>commit(false);
+        byId('approveButton').onclick=()=>commit(true);
+        byId('matchProject').onclick=async()=>{
+            byId('matchProject').disabled=true;
+            try{await loadCandidatesByRole();byId('matchesPanel').scrollIntoView({behavior:'smooth'})}
+            catch(e){byId('planStatus').textContent=e.message}
+            finally{byId('matchProject').disabled=false}
+        };
 
         async function loadCandidatesByRole() {
             const response = await request(`/recruiter/projects/${latestProjectId}/candidates`, {
                 headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
             });
-            const data = await response.json();
+            const data = await response.json().catch(()=>({}));
+            if(response.status===403) throw Error('Complete recruiter verification in Account to see matches.');
             if (!response.ok) throw new Error(data.error || 'Could not find candidates for the approved posts.');
             const groups = Array.isArray(data) ? data : [];
             document.getElementById('talentCoverageRows').innerHTML = groups.map(group => {
@@ -732,7 +836,7 @@
                     <div class="role-match-heading"><h4>${escapeHtml(candidate.name)}</h4><span class="candidate-score">${Number(candidate.matchScore) || 0}%</span></div>
                     <div class="candidate-facts">${escapeHtml(candidate.highestQualification || 'Qualification not listed')}<br>${escapeHtml(candidate.yearsOfExperience || 'Experience not listed')} experience · ${escapeHtml(candidate.seniority || 'Seniority not listed')}<br>${escapeHtml(candidate.location || 'Location not listed')} · ${escapeHtml(candidate.workMode || 'Work mode not listed')}<br>Availability: ${escapeHtml(candidate.availability || 'Not specified')}</div>
                     <div class="candidate-skills"><strong>Matched:</strong> ${escapeHtml((Array.isArray(candidate.matchedSkills) ? candidate.matchedSkills : []).join(', ') || 'No direct overlap')}<br><strong>Missing:</strong> ${escapeHtml((Array.isArray(candidate.missingSkills) ? candidate.missingSkills : []).join(', ') || 'None')}</div>
-                    <p class="candidate-why">${escapeHtml(candidate.explanation)}</p>
+                    <small>${escapeHtml(candidate.source)} · Résumé version ${Number(candidate.resumeVersionId)}</small><p class="candidate-why">${escapeHtml(candidate.explanation)}</p>
                     <button class="select-candidate" type="button" data-candidate-id="${Number(candidate.candidateId)}" data-team-role="${escapeHtml(group.teamRole)}">Select and email</button>
                 </article>`).join('');
                 return `<section class="role-match-group"><div class="role-match-heading"><h3>${escapeHtml(group.teamRole)} <small>× ${Number(group.headcount) || 1}</small></h3><span>${escapeHtml(group.seniority || '')}</span></div><p>${escapeHtml(group.responsibility || '')}</p>${cards ? `<div class="candidate-list">${cards}</div>` : '<p class="summary">No candidates currently meet this post’s matching criteria.</p>'}</section>`;

@@ -100,6 +100,9 @@ public class RecruiterJobController : ControllerBase
             return BadRequest(new { error = "At least one required skill must be provided." });
         }
 
+        var company = await _dbContext.Recruiters.Where(r => r.Id == recruiterId).Select(r => r.CompanyName).SingleAsync();
+        if (!string.Equals(request.CompanyName.Trim(),company,StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { error = "Use the company on your recruiter profile." });
         var jobContext = $"Role: {request.RoleTitle}. Description: {request.JobDescription}. Required skills: {string.Join(", ", request.RequiredSkills)}.";
         var companyDescription = await _companyDescriptionService.GenerateCompanyDescriptionAsync(request.CompanyName, jobContext);
 
@@ -113,7 +116,7 @@ public class RecruiterJobController : ControllerBase
             SalaryRange = request.SalaryRange?.Trim(),
             WorkModes = string.Join(",", request.WorkModes ?? new()),
             Locations = string.Join(",", request.Locations ?? new()),
-            CompanyName = request.CompanyName.Trim(),
+            CompanyName = company,
             CompanyDescription = companyDescription,
             CreatedAt = DateTime.UtcNow
         };
@@ -132,6 +135,7 @@ public class RecruiterJobController : ControllerBase
     }
 
     // Step 3: AI candidate matching against ParsedResumeJson profiles, ranked with explanations.
+    [Authorize(Policy = "Verified")]
     [HttpGet("{id:int}/candidates")]
     public async Task<IActionResult> GetRankedCandidates(int id)
     {
@@ -140,12 +144,15 @@ public class RecruiterJobController : ControllerBase
 
         var jobRequest = await _dbContext.CompanyJobRequests
             .FirstOrDefaultAsync(j => j.Id == id && j.RecruiterId == recruiterId.Value);
-        if (jobRequest == null) return NotFound(new { error = "Job request not found." });
+        if (jobRequest == null || !await _dbContext.Recruiters.AnyAsync(r => r.Id == recruiterId && r.CompanyName == jobRequest.CompanyName)) return NotFound(new { error = "Job request not found." });
 
         var criteria = new CandidateMatchCriteria
         {
             RoleTitle = jobRequest.RoleTitle,
             RequiredSkills = jobRequest.RequiredSkills.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
+            PreferredSkills = jobRequest.PreferredSkills.Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            SalaryRange = jobRequest.SalaryRange,
+            NoticeDays = jobRequest.Immediate ? 0 : jobRequest.NoticeDays,
             YearsOfExperience = jobRequest.YearsOfExperience,
             Locations = jobRequest.Locations.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
             WorkModes = jobRequest.WorkModes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
@@ -157,7 +164,7 @@ public class RecruiterJobController : ControllerBase
         foreach (var match in matches)
         {
             var candidate = await _dbContext.Candidates.FindAsync(match.CandidateId);
-            if (candidate == null) continue;
+            if (candidate == null || !candidate.Discoverable) continue;
 
             var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
                 s.WorkflowType == HiringWorkflowType.CompanyJob && s.CompanyJobRequestId == id && s.CandidateId == match.CandidateId);
@@ -184,6 +191,7 @@ public class RecruiterJobController : ControllerBase
             ranked.Add(new RankedCandidateDto
             {
                 ShortlistId = shortlist.Id,
+                    ResumeVersionId = match.ResumeVersionId, Source = match.Source,
                 CandidateId = candidate.CandidateId,
                 Name = candidate.Name,
                 HighestQualification = candidate.HighestQualification,
@@ -208,6 +216,7 @@ public class RecruiterJobController : ControllerBase
     }
 
     // Step 4: recruiter manually selects a candidate - reveal contact info and trigger the shortlisting email.
+    [Authorize(Policy = "Verified")]
     [HttpPost("{id:int}/candidates/{candidateId:int}/select")]
     public async Task<IActionResult> SelectCandidate(int id, int candidateId)
     {
@@ -216,10 +225,10 @@ public class RecruiterJobController : ControllerBase
 
         var jobRequest = await _dbContext.CompanyJobRequests
             .FirstOrDefaultAsync(j => j.Id == id && j.RecruiterId == recruiterId.Value);
-        if (jobRequest == null) return NotFound(new { error = "Job request not found." });
+        if (jobRequest == null || !await _dbContext.Recruiters.AnyAsync(r => r.Id == recruiterId && r.CompanyName == jobRequest.CompanyName)) return NotFound(new { error = "Job request not found." });
 
         var candidate = await _dbContext.Candidates.FindAsync(candidateId);
-        if (candidate == null) return NotFound(new { error = "Candidate not found." });
+        if (candidate == null || !candidate.Discoverable) return NotFound(new { error = "Candidate not found." });
 
         var shortlist = await _dbContext.CandidateShortlists.FirstOrDefaultAsync(s =>
             s.WorkflowType == HiringWorkflowType.CompanyJob && s.CompanyJobRequestId == id && s.CandidateId == candidateId);

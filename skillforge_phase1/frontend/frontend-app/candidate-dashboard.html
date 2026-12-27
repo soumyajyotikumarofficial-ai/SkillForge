@@ -845,7 +845,7 @@
     <nav class="navbar">
         <h1><img class="sf-logo" src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI"></h1>
         <div class="user-profile">
-            <span id="navUsername">Candidate</span>
+            <button type="button" class="theme-toggle" id="hiringOpen">Applications</button><span id="navUsername">Candidate</span>
             <button class="theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
             <button class="logout-btn" onclick="handleLogout()">Logout</button>
         </div>
@@ -1504,9 +1504,10 @@
             const list = document.getElementById('resumesList');
             list.innerHTML = '';
 
+            if (!resumes.length) list.textContent = 'Complete onboarding by uploading a resume. You can save two versions and choose one for each application.';
             resumes.forEach(r => {
                 const id = r.resumeId ?? r.ResumeId;
-                const fileName = r.fileName ?? r.FileName;
+                const fileName = escapeHtml(r.fileName ?? r.FileName);
                 const isActive = r.isActive ?? r.IsActive;
                 const score = r.score ?? r.Score ?? 0;
 
@@ -1519,7 +1520,7 @@
                     </div>
                     <div class="resume-actions">
                         ${isActive ? '' : `<button onclick="activateResume(${id})">Set Active</button>`}
-                        <button class="delete-btn" onclick="deleteResume(${id})">Delete</button>
+                        <button class="delete-btn" onclick="deleteResume(${id})">Archive</button>
                     </div>
                 `;
                 list.appendChild(item);
@@ -1555,7 +1556,7 @@
         }
 
         async function deleteResume(resumeId) {
-            if (!confirm('Delete this resume? This cannot be undone.')) return;
+            if (!confirm('Archive this resume? Existing applications keep the submitted version.')) return;
             try {
                 const response = await fetchWithFallback(`/api/Candidate/resumes/${resumeId}`, {
                     method: 'DELETE',
@@ -1713,7 +1714,7 @@
                 matchesList.forEach(match => {
                     const score = match.matchScore ?? 0;
                     const title = match.jobTitle ?? 'Job Position';
-                    const company = match.companyName ?? 'Confidential Employer';
+                    const company = (match.companyName ?? 'Confidential Employer') + ' · ' + (match.source || 'Saved listing');
                     const loc = match.location ?? 'Remote / Global';
                     const applyUrl = safeExternalUrl(match.applyUrl || '');
                     const matchedSkills = Array.isArray(match.matchedSkills) ? match.matchedSkills.join(', ') : (match.matchedSkills || 'None');
@@ -1753,7 +1754,7 @@
                             <button class="bookmark-job-button${isSaved ? ' is-saved' : ''}" type="button" aria-pressed="${isSaved}">
                                 ${isSaved ? '★ Saved' : '☆ Save role'}
                             </button>
-                            ${applyUrl ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">Apply now ↗</a>` : ''}
+                            ${applyUrl ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">External listing ↗</a>` : ''}
                         </div>
                     `;
                     cardElement.querySelector('.bookmark-job-button').addEventListener('click', event => toggleSavedJob(savedJob, event.currentTarget));
@@ -1863,13 +1864,13 @@
                     });
                 });
                 actions.append(removeButton);
-                if (job.applyUrl) {
+                if (safeExternalUrl(job.applyUrl)) {
                     const applyLink = document.createElement('a');
                     applyLink.className = 'live-apply-link';
-                    applyLink.href = job.applyUrl;
+                    applyLink.href = safeExternalUrl(job.applyUrl);
                     applyLink.target = '_blank';
                     applyLink.rel = 'noopener noreferrer';
-                    applyLink.textContent = 'Apply now ↗';
+                    applyLink.textContent = 'External listing ↗';
                     actions.append(applyLink);
                 }
                 card.append(title, company, actions);
@@ -1882,6 +1883,7 @@
             window.location.href = './login.html';
         }
     </script>
+<script type="module" src="./src/hiring.js"></script>
 </body>
 
 </html>

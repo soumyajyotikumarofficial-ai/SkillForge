@@ -7,6 +7,7 @@ namespace SkillForge.API.Controllers;
 /// Candidate matching endpoint for recruiter portal.
 /// Matches candidates to project roles after team plan approval.
 /// </summary>
+[Microsoft.AspNetCore.Authorization.Authorize(Policy = "Verified")]
 [ApiController]
 [Route("api/[controller]")]
 public class CandidateMatchingController : ControllerBase

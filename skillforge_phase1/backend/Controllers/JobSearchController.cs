@@ -102,7 +102,7 @@ public class JobSearchController : ControllerBase
                     ApplyUrl = job.ApplyUrl,
                     WorkMode = job.WorkMode,
                     FetchedAt = job.FetchedAtUtc,
-                    Source = "Saved listing"
+                    Source = job.CompanyName == "SkillForge Inc" && job.JobId <= 5 ? "Synthetic demo" : "Saved listing"
                 });
             }
 

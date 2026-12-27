@@ -11,3 +11,7 @@ frontend/frontend-app/node_modules/
 .env
 .env.*
 !.env.example
+# Local test runner output
+**/test-results/
+**/playwright-report/
+/Microsoft/Windows/PowerShell/ModuleAnalysisCache

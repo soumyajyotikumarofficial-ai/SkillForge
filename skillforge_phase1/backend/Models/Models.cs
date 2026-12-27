@@ -35,6 +35,9 @@ public class EmailAuditLog
 
 public class AccountCredential
 {
+    public bool EmailVerified { get; set; }
+    public string? GoogleSubject { get; set; }
+    public int SessionVersion { get; set; }
     public int Id { get; set; }
     public string Username { get; set; } = "";
     public string Email { get; set; } = "";
@@ -77,6 +80,7 @@ public class Candidate
     public string Summary { get; set; } = "";
     public string? ResumeFilePath { get; set; }
     public string PreferredWorkMode { get; set; } = "Hybrid";
+    public bool Discoverable { get; set; }
     public int? ActiveResumeId { get; set; }
 
     // Enhanced Candidate Profile Fields
@@ -193,6 +197,8 @@ public class JobFetchHistory
 
 public class CandidateResume
 {
+    public int? Slot { get; set; }
+    public byte[]? Document { get; set; }
     public int CandidateResumeId { get; set; }
     public int CandidateId { get; set; }
     public string FileName { get; set; } = "";
@@ -207,6 +213,9 @@ public class CandidateResume
 
 public class Recruiter
 {
+    public string CorporateEmail { get; set; } = "";
+    public string Website { get; set; } = "";
+    public string Verification { get; set; } = "Unverified";
     public int Id { get; set; }
     public int? CredentialId { get; set; }
     public string FullName { get; set; } = "";
@@ -224,6 +233,21 @@ public class Recruiter
 // Workflow A: standard company job hiring request
 public class CompanyJobRequest
 {
+    public int? ProjectId { get; set; }
+    public int? PlanVersionId { get; set; }
+    public string? PlannedRole { get; set; }
+    public bool NeedsReview { get; set; }
+    public string State { get; set; } = "Draft";
+    public string HiringType { get; set; } = "";
+    public string PreferredSkills { get; set; } = "";
+    public string TechnologyStack { get; set; } = "";
+    public int MinYears { get; set; }
+    public int MaxYears { get; set; }
+    public int Vacancies { get; set; }
+    public int NoticeDays { get; set; }
+    public bool Immediate { get; set; }
+    public string EmploymentType { get; set; } = "";
+    public DateTime? Deadline { get; set; }
     public int Id { get; set; }
     public int RecruiterId { get; set; }
     public string RoleTitle { get; set; } = "";
@@ -242,8 +266,21 @@ public class CompanyJobRequest
 }
 
 // Workflow B: project-based team/skill planning hiring request
+public class ProjectPlanVersion
+{
+    public int Id { get; set; }
+    public int ProjectId { get; set; }
+    public int Revision { get; set; }
+    public string Content { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? ApprovedAt { get; set; }
+    public ProjectHiringRequest Project { get; set; } = null!;
+}
+
 public class ProjectHiringRequest
 {
+    public string ProjectName { get; set; } = "";
+    public string BriefJson { get; set; } = "{}";
     public int Id { get; set; }
     public int RecruiterId { get; set; }
     public string ProjectDescription { get; set; } = "";
@@ -307,4 +344,34 @@ public class CompanyCareer
     public bool ScrapeSupported { get; set; } = false; // Whether Apify can scrape this company
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}
+public class JobApplication
+{
+    public int Id { get; set; }
+    public int CandidateId { get; set; }
+    public int JobId { get; set; }
+    public int ResumeVersionId { get; set; }
+    public int? MatchScore { get; set; }
+    public DateTime AppliedAt { get; set; } = DateTime.UtcNow;
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public string Status { get; set; } = "Applied";
+    public List<ApplicationEvent> History { get; set; } = [];
+    public CompanyJobRequest Job { get; set; } = null!;
+    public CandidateResume Resume { get; set; } = null!;
+}
+public class ApplicationEvent
+{
+    public int Id { get; set; }
+    public int JobApplicationId { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    public string Status { get; set; } = "";
+}
+public class MailChallenge
+{
+    [System.ComponentModel.DataAnnotations.Key]
+    public string Digest { get; set; } = "";
+    public int CredentialId { get; set; }
+    public string Purpose { get; set; } = "";
+    public string Address { get; set; } = "";
+    public DateTime Expires { get; set; }
 }

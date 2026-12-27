@@ -26,17 +26,17 @@ public class GmailSmtpService : IEmailService
         _config = config;
         _logger = logger;
 
-        _senderEmail = _config["Email:SenderEmail"] 
+        _senderEmail = _config["Smtp:From"] ?? _config["Email:SenderEmail"]
             ?? throw new InvalidOperationException("Email:SenderEmail not configured");
-        var senderPassword = _config["Email:SenderPassword"]
+        var senderPassword = _config["Smtp:Password"] ?? _config["Email:SenderPassword"]
             ?? throw new InvalidOperationException("Email:SenderPassword not configured");
 
         _smtpClient = new SmtpClient
         {
-            Host = _config["Email:SmtpHost"] ?? "smtp.gmail.com",
-            Port = int.Parse(_config["Email:SmtpPort"] ?? "587"),
+            Host = _config["Smtp:Host"] ?? _config["Email:SmtpHost"] ?? (_config["Smtp:Password"] == null ? "smtp.gmail.com" : throw new InvalidOperationException("Configure Smtp:Host")),
+            Port = int.Parse(_config["Smtp:Port"] ?? _config["Email:SmtpPort"] ?? "587"),
             EnableSsl = true,
-            Credentials = new NetworkCredential(_senderEmail, senderPassword),
+            Credentials = new NetworkCredential(_config["Smtp:Username"] ?? _senderEmail, senderPassword),
             Timeout = 30000 // 30 seconds
         };
 
@@ -115,6 +115,8 @@ public class GmailSmtpService : IEmailService
                     mailMessage.AlternateViews.Add(plainView);
                 }
 
+                if (_config.GetValue<bool>("Demo:Enabled") || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing")
+                    return new EmailSendResult { Success = false, ErrorMessage = "Delivery disabled during tests" };
                 await _smtpClient.SendMailAsync(mailMessage);
 
                 _logger.LogInformation("Email sent successfully to {Email} with subject: {Subject}", toEmail, subject);
