@@ -21,7 +21,7 @@ def request(path, token=None, payload=None, expected=200, method=None, filename=
     except urllib.error.HTTPError as error: response=error
     data=response.read()
     assert response.status in (expected if isinstance(expected,tuple) else (expected,)), (path,response.status,data[:180])
-    if filename and isinstance(expected,tuple): return response.status
+    if isinstance(expected,tuple): return response.status
     return (json.loads(data) if 'json' in response.headers.get_content_type() else data) if data else None
 
 def run(outbox):
@@ -37,6 +37,10 @@ def run(outbox):
         code=(outbox/f'{uid}-{kind}').read_text()
         request('account/confirm/'+kind,token,dict(token=code))
         request('account/confirm/'+kind,token,dict(token=code),400)
+    for endpoint in ('Auth/register','recruiter/auth/register'):
+        for invalid in ('short1234', chr(233)*37):
+            request(endpoint,None,dict(name='Invalid',fullName='Invalid',email='invalid@example.test',
+                companyName='North',designation='Lead',password=invalid),400)
     reviewer=register('Reviewer')
     assert reviewer[1]==2
     verify(reviewer)
@@ -109,14 +113,23 @@ def run(outbox):
     suggestions=request('hiring/recommendations?locations=Mumbai&mode=Hybrid&notice=14',guest)
     assert suggestions[0]['score'] >= 80,suggestions
     if os.getenv('SF_BROWSER')=='1':
+        alternate=''
+        if os.getenv('SF_FILM'):
+            alternate=register('Taylor')[0]
+            alt=request(resumes,alternate,text,filename='backend.txt')
+            request(apply+str(alt['resumeId']),alternate,{})
         subprocess.run(['node','node_modules/@playwright/test/cli.js','test','hiring.spec.js','--reporter=line','--workers=1','--output='+str(outbox/'browser')],
-            cwd='../frontend/frontend-app',env=dict(os.environ,SF_CANDIDATE=guest,SF_OWNER=r),check=True)
+            cwd='../frontend/frontend-app',env=dict(os.environ,SF_CANDIDATE=guest,SF_OWNER=r,SF_ALTERNATE=alternate),check=True)
+        if alternate:
+            assert request('hiring/applications',guest)[0]['status']=='Selected'
+            guest=alternate
         submitted=request('hiring/applications',guest)[0]
     else:
         submitted=request(apply+str(submission['resumeId']),guest,{})
     submittedPath='hiring/applications/'+str(submitted['id'])
     request(submittedPath+'/withdraw',c,{},404)
-    request(submittedPath+'/withdraw',guest,{})
+    if submitted.get('status')!='Withdrawn':
+        request(submittedPath+'/withdraw',guest,{})
     request(submittedPath+'/resume',r,expected=404)
     request(submittedPath+'/status?status=Rejected',r,{},409)
     print('Verified second recruiter isolation, recommendations and withdrawal',flush=True)
@@ -197,6 +210,10 @@ def run(outbox):
     for state in ['Under%20Review','Shortlisted','Interview%20Scheduled','Selected']:
         request('hiring/applications/'+str(submission['id'])+'/status?status='+state,r,{})
     assert request(route,r)['jobs'][0]['selected']==1
+    for _ in range(41):
+        if request('account/send/invalid',None,{},(400,429)) == 429:
+            break
+    else: raise AssertionError('Identity requests were not throttled')
     print('Verified dynamic plans, revision ownership, approval, private drafts, matching and project hiring progress',flush=True)
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -205,6 +222,8 @@ with tempfile.TemporaryDirectory() as tmp:
         Smtp__Host='127.0.0.1',Smtp__Port='1',Smtp__From='fake@example.test',Smtp__Password='test',
         Gemini__ApiKey='',Apify__ApiToken='',Google__ClientId='',
         ConnectionStrings__DefaultConnection=f"Timeout=180;Command Timeout=240;Host=127.0.0.1;Port={os.environ['PGPORT']};Database={db};Username={os.environ['PGUSER']};Password={os.environ['PGPASSWORD']}")
+    for alias in ("GEMINI_API_KEY","GOOGLE_API_KEY","APIFY_API_TOKEN","GOOGLE_CLIENT_ID","JWT_KEY"):
+        env.pop(alias,None)
     with socket.socket() as check: check.bind(('127.0.0.1',port))
     with tempfile.TemporaryFile() as log:
         process=subprocess.Popen(['dotnet','bin/'+os.environ.get('SF_BUILD','Debug')+'/net10.0/SkillForge.API.dll'],env=env,stdout=log,stderr=log)

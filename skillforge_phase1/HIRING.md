@@ -46,3 +46,23 @@ For a local demo create a separate empty PostgreSQL database called skillforge_d
 For live operation leave Demo__Enabled=false. Configure GEMINI_API_KEY, APIFY_API_TOKEN, GOOGLE_CLIENT_ID, SMTP_HOST, SMTP_PORT, SMTP_FROM, SMTP_USERNAME and SMTP_PASSWORD in the local .env file. Use Gemini__Endpoint to override an existing configured model endpoint. Set Reviewers__0 to a trusted independent verified account ID. Legacy EMAIL_SENDER and EMAIL_PASSWORD aliases remain available. ASP.NET environment keys such as Gemini__ApiKey take precedence over aliases. Do not put credentials in frontend variables or commit .env.
 
 The integration suite also exercises staffing estimates, stale and duplicate approvals and revisions, publication safeguards and project progress. Use SF_BUILD=Release after dotnet build -c Release. SF_BROWSER=1 enables the browser scenario. Browser tests use preauthenticated synthetic accounts and an isolated local PostgreSQL server.
+
+## P5 synthetic walkthrough
+
+Run from skillforge_phase1 with PostgreSQL 16, Python, Node, .NET 10 and Playwright Chromium installed. Use a separate PowerShell process so the temporary database environment stays local to the test.
+
+```powershell
+dotnet build backend/SkillForge.API.csproj -c Release
+npm.cmd --prefix frontend/frontend-app run build
+powershell.exe -NoProfile -File tests/Showcase.ps1
+python -m pip install Pillow imageio-ffmpeg
+python tests/render_showcase.py
+```
+
+Use -ApiOnly on Showcase.ps1 to skip Chromium. The script starts a disposable loopback cluster with random credentials and stops it on exit. Temporary cluster files and logs remain under TEMP. Use only the synthetic fixtures. The browser uses API-created sessions. The renderer uses Windows Segoe UI and writes SkillForge-showcase.mp4 from eight screenshots in frontend/frontend-app/test-results/showcase. It overwrites the previous export. There is no audio or external publication.
+
+### Recording and provider checks
+
+From skillforge_phase1 after the builds above, install Playwright Chromium and its FFmpeg dependency. Set SF_FILM to the absolute path of frontend/frontend-app/test-results/full before running tests/Showcase.ps1 in a separate PowerShell process. Use python tests/linkedin.py with Pillow and imageio-ffmpeg to render the captured WebM sessions. It replaces the LinkedIn output. The editor includes results from the December 2026 checks. Verify those statements before reusing the edit. Clear SF_FILM after recording.
+
+The independent tests/Showcase.ps1 -ProviderCheck uses the root secrets.env and a disposable loopback PostgreSQL database. This explicitly makes billable Gemini and Apify requests. Leave SF_EMAIL_TO unset unless a single verification email is intended. SF_GOOGLE_ONLY=1 runs only the interactive Chrome login check with a local test page on http://localhost:5173. Google must authorize that JavaScript origin. The helper verifies the session with a protected API call and never exports a session token to the video. Close the temporary window afterwards. The launcher stops the cluster, but temporary files can include personal data. Keep the test directory private.

@@ -74,6 +74,11 @@ public class ApifyJobService
             client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",apiToken);
             var requestUrl = $"{baseUrl}/acts/{actorId}/run-sync-get-dataset-items";
 
+            if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "ProviderCheck")
+            {
+                maxItems = 1;
+                requestUrl += "?maxItems=1&maxTotalChargeUsd=0.10&timeout=60&limit=1";
+            }
             // Defensive input shape: covers the commonly used field names across Apify job-scraper actors.
             // followApplyRedirects makes the Indeed scraper follow its own redirect chain and return the
             // true final destination (the company's own career site) instead of an indeed.com link.
@@ -97,7 +102,7 @@ public class ApifyJobService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError("❌ [APIFY] Actor run rejected. Status Code: {Code}, Server Message: {Message}", response.StatusCode, responseText);
+                _logger.LogError("Unexpected Apify response.");
                 return discoveredJobs;
             }
 
@@ -105,7 +110,7 @@ public class ApifyJobService
 
             if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                _logger.LogError("❌ [APIFY DETAILED ERROR] Dataset payload was not the expected JSON array.\n🔴 RAW PAYLOAD FROM SERVER:\n{RawJson}", responseText);
+                _logger.LogError("Unexpected Apify response.");
                 return discoveredJobs;
             }
 

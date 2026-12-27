@@ -49,7 +49,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error running manual daily sync");
-            return StatusCode(500, new { error = "Manual daily sync failed.", details = ex.Message });
+            return StatusCode(500, new { error = "Manual daily sync failed." });
         }
     }
 
@@ -99,7 +99,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching live sync status");
-            return StatusCode(500, new { error = "Failed to fetch live sync status.", details = ex.Message });
+            return StatusCode(500, new { error = "Failed to fetch live sync status." });
         }
     }
 
@@ -140,7 +140,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting jobs");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -185,7 +185,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting job");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -209,7 +209,9 @@ public class JobController : ControllerBase
             if (string.IsNullOrWhiteSpace(targetUrl))
                 return BadRequest(new { error = "No apply URL is configured for this job." });
 
-            if (!Uri.IsWellFormedUriString(targetUrl, UriKind.Absolute))
+            if (!Uri.IsWellFormedUriString(targetUrl, UriKind.Absolute) ||
+                !Uri.TryCreate(targetUrl, UriKind.Absolute, out var destination) ||
+                destination.Scheme is not ("https" or "http") || destination.UserInfo.Length != 0)
                 return BadRequest(new { error = "The job apply URL is not valid." });
 
             return Redirect(targetUrl);
@@ -217,7 +219,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error redirecting to job apply URL");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -275,7 +277,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error creating job");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -341,7 +343,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting job candidates");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -368,7 +370,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error getting skills count");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -405,7 +407,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error analyzing technologies");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -436,7 +438,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error deleting job");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 
@@ -483,7 +485,7 @@ public class JobController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating job");
-            return StatusCode(500, new { error = ex.Message });
+            return StatusCode(500, new { error = "Unable to process the job request." });
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -22,6 +23,14 @@ foreach (var (key, alias) in new (string, string)[] {
         builder.Configuration[key] = builder.Configuration[alias];
 }
 var demo = builder.Configuration.GetValue<bool>("Demo:Enabled");
+var providerCheck = builder.Environment.IsEnvironment("ProviderCheck");
+var isolated = providerCheck || builder.Environment.IsEnvironment("Testing");
+if (providerCheck)
+{
+    var db = new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("DefaultConnection"));
+    if (db.Host != "127.0.0.1" || db.Database?.StartsWith("sf_test_", StringComparison.Ordinal) != true)
+        throw new InvalidOperationException("Provider checks require an isolated local test database.");
+}
 if (demo)
 {
     var connection = new Npgsql.NpgsqlConnectionStringBuilder(builder.Configuration.GetConnectionString("DefaultConnection"));
@@ -35,7 +44,7 @@ var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "10000");
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.Listen(demo || builder.Environment.IsEnvironment("Testing") ? IPAddress.Loopback : IPAddress.Any, port);
+    options.Listen(demo || isolated ? IPAddress.Loopback : IPAddress.Any, port);
 });
 
 // ===== REGISTER MVC FRAMEWORK ENGINE BINDINGS =====
@@ -63,7 +72,7 @@ builder.Services.AddScoped<CandidateSeedDataService>();
 builder.Services.AddScoped<CompanyCareerSeedDataService>();
 builder.Services.AddScoped<ICandidateMatchingService, CandidateMatchingService>();
 builder.Services.AddSingleton<LiveJobFetcherService>();
-if (!demo && !builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<LiveJobFetcherService>());
+if (!demo && !isolated) builder.Services.AddHostedService(serviceProvider => serviceProvider.GetRequiredService<LiveJobFetcherService>());
 
 // Email and credential encryption services
 builder.Services.AddScoped<IEmailService, GmailSmtpService>();
@@ -102,7 +111,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var user = ctx.Principal!;
                 var db = ctx.HttpContext.RequestServices.GetRequiredService<SkillForgeDbContext>();
                 if (!int.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ||
-                    !int.TryParse(user.FindFirst("sv")?.Value ?? "0", out var version) ||
+                    !int.TryParse(user.FindFirst("sv")?.Value, out var version) ||
                     !await db.AccountCredentials.AnyAsync(a => a.Id == id && a.SessionVersion == version))
                     ctx.Fail("Session expired.");
             }
@@ -155,6 +164,18 @@ builder.Services.AddLogging(config =>
     config.AddDebug();
 });
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("identity", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 40, Window = TimeSpan.FromMinutes(1)
+            }));
+});
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -174,6 +195,7 @@ app.UseRouting();
 app.UseCors("AllowFrontend");
 
 // 3. Authenticate and authorize the context
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -194,7 +216,7 @@ using (var scope = app.Services.CreateScope())
         db.Database.Migrate();
         logger.LogInformation("✅ Database initialized successfully");
 
-        if (!app.Environment.IsEnvironment("Testing"))
+        if (!isolated)
         {
             if (demo) await DemoData.Initialize(db,app.Configuration["Demo:Password"]!);
             var companySeedService = services.GetRequiredService<CompanyCareerSeedDataService>();

@@ -1,6 +1,6 @@
 # SkillForge implementation report
 
-P1 through P4 are implemented. Local verification details and remaining live-service checks appear below. The automated LinkedIn recording is still pending.
+P1 through P4 are implemented. Local verification details and remaining live-service checks appear below. See the P5 checkpoint below for the local walkthrough.
 
 ## Backend changes
 Under skillforge_phase1/backend
@@ -45,3 +45,21 @@ Changed backend project, job, account, hiring, job search and candidate controll
 
 Startup and test commands are in skillforge_phase1/HIRING.md. The root .env was absent. No live Gemini, SMTP, Google or Apify credentials were available for end-to-end provider verification. Configure secrets locally, separately verify each provider with consent and review a backup before applying migrations on a populated installation. The local estimator does not solve budget or existing capacity allocation. Next scheduled feature scope is P5 coverage and showcase recording, separate from this implementation.
 Final Debug and Release builds succeeded with zero warnings and errors. PowerShell launcher syntax and git diff --check passed. The earlier timed-out browser run used an obsolete test step. The corrected test passed against the Release API.
+
+## 2026-12-27 security and P5 checkpoint
+
+New registrations follow the reset limits of 10 characters minimum and 72 UTF-8 bytes maximum. JWT validation requires the session version. Native authentication and account challenge and Google sign-in posts share a 40-request per minute fixed window per remote IP per API instance. Check proxy addressing before deployment. Restricted job redirects to HTTP(S) without credentials, removed exception details from job, resume and SMTP responses, removed raw Gemini and Apify response logs and added Gemini instructions for untrusted content. Prompt handling still needs live validation.
+
+Release and Vite production builds passed. The fresh PostgreSQL 16 API-only run passed including password boundaries and HTTP 429. Playwright passed 1/1 in 4.4 minutes on the earlier Release build using synthetic preauthenticated sessions. Later password, error handling, rate-limit scope and screenshot scrolling changes were not re-run in Chromium. Both temporary servers confirmed shutdown. The first exceeded pg_ctl's default timeout, now increased. The application database was untouched.
+
+See skillforge_phase1/HIRING.md for reproduction. skillforge_phase1/SkillForge-showcase.mp4 is a silent 32-second walkthrough made from eight Playwright screenshots, verified at 768 frames. No continuous browser recording or publication. A direct synthetic Gemini 2.5 Flash request with the available GOOGLE_API_KEY returned HTTP 400 API_KEY_INVALID. Configure a valid GEMINI_API_KEY for app verification. No root .env or Google OAuth, Apify or SMTP environment settings were available. Provider login, live inference, Apify and real email remain unverified.
+
+## Live provider checks, 2026-12-27
+
+The launcher now falls back to the Git-ignored root secrets.env when .env is absent. Direct provider checks with these settings supersede the earlier invalid Gemini key result. Gemini 2.5 Flash returned the expected synthetic reply. Apify authenticated and the Indeed actor returned one listing with positionName, company, location, description and URL. Gmail accepted STARTTLS and SMTP authentication. No message was sent. Google discovery responded and the client ID format passed. Interactive OAuth, email delivery and end-to-end calls through the running backend remain unverified. No application database was used.
+
+## P5 full browser recording and live checks
+
+The new SkillForge video, cover and post are in skillforge_phase1/LinkedIn. The silent H.264 edit is 1600 by 900, 25 fps, 81 seconds and 2025 decoded frames. The expanded Playwright run passed 1/1 in 1.5 minutes with synthetic sessions. It shows assessment, application, review, shortlist, interview scheduling, selection history, a second candidate withdrawing, pause and reopening, project revision, approval and private draft review. Additional API-only scenarios are summarized on screen. No social post was published.
+
+The ProviderCheck Release build passed with zero warnings and errors. The isolated API returned a Gemini assessment and an Apify listing through Playwright requests. One verification email was accepted and the recipient confirmed arrival. The automated Chrome sign-in attempt timed out. The successful retry used regular Chrome with an isolated local login page and Playwright API calls. Google sign-in and authenticated account access both returned 200. Invalid tokens were rejected. Private login and inbox screens are excluded. The disposable databases stopped. See HIRING.md for reproduction.

@@ -574,7 +574,7 @@
 
                 <div class="form-group">
                     <label>Password</label>
-                    <input type="password" id="registerPassword" placeholder="Create a password (min 6 chars)" required>
+                    <input type="password" id="registerPassword" placeholder="Create a password (min 10 chars)" required>
                     <div class="error-message" id="registerPasswordError"></div>
                 </div>
 
@@ -834,8 +834,8 @@
                 showError('registerEmailError', 'Valid email is required');
                 return;
             }
-            if (!password || password.length < 6) {
-                showError('registerPasswordError', 'Password must be at least 6 characters');
+            if (!password || password.length < 10 || new TextEncoder().encode(password).length > 72) {
+                showError('registerPasswordError', 'Password must be at least 10 characters and at most 72 UTF-8 bytes');
                 return;
             }
             if (password !== confirmPassword) {

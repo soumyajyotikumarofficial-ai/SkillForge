@@ -19,6 +19,7 @@ using User = SkillForge.Models.User;
 
 namespace SkillForge.Controllers;
 
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
 [ApiController]
 [Route("api/[controller]")]
 public class AuthController : ControllerBase
@@ -43,9 +44,9 @@ public class AuthController : ControllerBase
             return BadRequest(new { error = "Name, email, and password are required." });
         }
 
-        if (request.Name.Trim().Length < 3 || request.Password.Length < 6)
+        if (request.Name.Trim().Length < 3 || request.Password.Length < 10 || Encoding.UTF8.GetByteCount(request.Password) > 72)
         {
-            return BadRequest(new { error = "Name must be at least 3 characters and password must be at least 6 characters." });
+            return BadRequest(new { error = "Name must be at least 3 characters and password must be at least 10 characters and at most 72 UTF-8 bytes." });
         }
 
         if (!string.Equals(request.Role, "Candidate", StringComparison.OrdinalIgnoreCase))

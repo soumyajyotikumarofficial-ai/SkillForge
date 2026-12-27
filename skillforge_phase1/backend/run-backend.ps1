@@ -1,5 +1,8 @@
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $envFile = Join-Path $repoRoot '.env'
+if (-not (Test-Path -LiteralPath $envFile -PathType Leaf)) {
+    $envFile = Join-Path $repoRoot 'secrets.env'
+}
 $loadedVariables = @{}
 $originalValues = @{}
 $connectionStringName = 'ConnectionStrings__DefaultConnection'

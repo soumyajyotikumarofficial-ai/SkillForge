@@ -20,6 +20,7 @@ namespace SkillForge.Controllers;
 /// <summary>
 /// Feature 4: recruiter authentication, fully separated from the candidate Auth routes/table.
 /// </summary>
+[Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
 [ApiController]
 [Route("api/recruiter/auth")]
 public class RecruiterAuthController : ControllerBase
@@ -47,9 +48,9 @@ public class RecruiterAuthController : ControllerBase
         {
             return BadRequest(new { error = "Full name and company name are required." });
         }
-        if (request.Password.Length < 6)
+        if (request.Password.Length < 10 || Encoding.UTF8.GetByteCount(request.Password) > 72)
         {
-            return BadRequest(new { error = "Password must be at least 6 characters long." });
+            return BadRequest(new { error = "Password must be at least 10 characters and at most 72 UTF-8 bytes." });
         }
 
         var normalizedEmail = AccountValidationService.NormalizeEmail(request.Email).ToLowerInvariant();

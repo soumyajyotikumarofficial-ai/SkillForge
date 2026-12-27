@@ -61,7 +61,7 @@ public class GmailSmtpService : IEmailService
             return new EmailSendResult
             {
                 Success = false,
-                ErrorMessage = ex.Message
+                ErrorMessage = "Email delivery failed."
             };
         }
     }
@@ -84,7 +84,7 @@ public class GmailSmtpService : IEmailService
             return new EmailSendResult
             {
                 Success = false,
-                ErrorMessage = ex.Message
+                ErrorMessage = "Email delivery failed."
             };
         }
     }
@@ -135,7 +135,7 @@ public class GmailSmtpService : IEmailService
             return new EmailSendResult
             {
                 Success = false,
-                ErrorMessage = $"Recipient rejected: {ex.Message}"
+                ErrorMessage = "Email delivery failed."
             };
         }
         catch (SmtpException ex)
@@ -144,7 +144,7 @@ public class GmailSmtpService : IEmailService
             return new EmailSendResult
             {
                 Success = false,
-                ErrorMessage = $"SMTP error: {ex.Message}"
+                ErrorMessage = "Email delivery failed."
             };
         }
         catch (Exception ex)
@@ -153,7 +153,7 @@ public class GmailSmtpService : IEmailService
             return new EmailSendResult
             {
                 Success = false,
-                ErrorMessage = ex.Message
+                ErrorMessage = "Email delivery failed."
             };
         }
     }
@@ -186,7 +186,7 @@ public class GmailSmtpService : IEmailService
                 results.Add(new EmailSendResult
                 {
                     Success = false,
-                    ErrorMessage = ex.Message
+                    ErrorMessage = "Email delivery failed."
                 });
             }
         }

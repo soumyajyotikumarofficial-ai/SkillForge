@@ -263,7 +263,7 @@ public class CandidateController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Fatal failure parsing and mapping system entities on resume ingestion pipelines.");
-            return StatusCode(500, new { error = "Internal controller parsing error occurred.", details = ex.Message });
+            return StatusCode(500, new { error = "Internal controller parsing error occurred." });
         }
     }
 

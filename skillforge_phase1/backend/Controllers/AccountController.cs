@@ -126,6 +126,7 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
     }
 
     public record RequestMail(string? Email);
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
     [AllowAnonymous, HttpPost("send/{purpose}")]
     public async Task<IActionResult> Send(string purpose, RequestMail request)
     {
@@ -177,6 +178,7 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
     }
 
     public record Confirmation(string Token, string? Password);
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
     [AllowAnonymous, HttpPost("confirm/{purpose}")]
     public async Task<IActionResult> Confirm(string purpose, Confirmation input)
     {
@@ -211,6 +213,7 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
     public IActionResult GoogleConfig() => Ok(new { clientId = config.GetValue<bool>("Demo:Enabled") ? null : config["Google:ClientId"] });
 
     public record GoogleLogin(string Credential, string Role, bool Link);
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
     [AllowAnonymous, HttpPost("google")]
     public async Task<IActionResult> GoogleSignIn(GoogleLogin input)
     {

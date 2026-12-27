@@ -1,0 +1,11 @@
+What can a candidate see after they click Apply?
+
+I built SkillForge to give candidates and recruiters a shared view of the hiring process. In this walkthrough, a candidate checks their resume feedback, applies for a backend engineering role and follows the decision from review through interview scheduling and selection.
+
+I also wanted to show how a vacancy gets created. A recruiter describes a project, adjusts a staffing estimate, and approves the plan. SkillForge turns it into private job drafts for review before anything goes public.
+
+I built the app with .NET, PostgreSQL and Vite. Playwright recorded the browser flow using synthetic profiles and local estimates. I also verified Google sign-in and email delivery, analyzed a sample resume with Gemini and retrieved a live job listing through Apify.
+
+What information would you want to see alongside your application status?
+
+#SoftwareEngineering #DotNet #PostgreSQL #Playwright #HiringTech
