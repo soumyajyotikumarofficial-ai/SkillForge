@@ -10,7 +10,7 @@ namespace SkillForge.API.Controllers;
 /// Merged job search endpoint combining Apify job scraping with company career page links.
 /// Provides candidates with both scraped job listings and direct company career page links.
 /// </summary>
-[ApiController]
+[ApiController, Microsoft.AspNetCore.Authorization.Authorize(Roles="Candidate")]
 [Route("api/[controller]")]
 public class JobSearchController : ControllerBase
 {
@@ -37,6 +37,7 @@ public class JobSearchController : ControllerBase
     /// 4. If company has scrape_supported = false, always show redirect card
     /// 5. Never show duplicate listings for the same company
     /// </summary>
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("identity")]
     [HttpGet("search")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -45,11 +46,11 @@ public class JobSearchController : ControllerBase
         [FromQuery(Name = "keyword")] string keyword,
         [FromQuery(Name = "location")] string location = "Remote",
         [FromQuery(Name = "country")] string country = "US",
-        [FromQuery(Name = "pageSize")] int pageSize = 50)
+        [FromQuery(Name = "pageSize")] int pageSize = 50, int page=1, string source="All")
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(keyword))
+            if (page is <1 or >100 || pageSize is <1 or >100 || keyword?.Length>120 || location.Length>120 || country.Length>60 || string.IsNullOrWhiteSpace(keyword))
                 return BadRequest(new { error = "keyword parameter is required" });
 
             var response = new MergedJobSearchResponse
@@ -60,19 +61,19 @@ public class JobSearchController : ControllerBase
                 Timestamp = DateTime.UtcNow
             };
 
-            pageSize = Math.Clamp(pageSize, 1, 25);
+
 
             // ===== STEP 1: Fetch live Apify listings and merge the local cache =====
             List<Job> scrapedJobs = new();
             try
             {
                 scrapedJobs = await _context.Jobs
-                    .Where(j => j.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
-                                j.Description.Contains(keyword, StringComparison.OrdinalIgnoreCase))
-                    .Where(j => j.Location.Contains(location, StringComparison.OrdinalIgnoreCase) ||
-                                j.Country.Contains(country, StringComparison.OrdinalIgnoreCase))
+                    .Where(j => j.Title.ToLower().Contains(keyword.ToLower()) ||
+                                j.Description.ToLower().Contains(keyword.ToLower()))
+                    .Where(j => j.Location.ToLower().Contains(location.ToLower()) ||
+                                j.Country.ToLower().Contains(country.ToLower()))
                     .OrderByDescending(j => j.FetchedAtUtc)
-                    .Take(pageSize)
+                    .Take(100)
                     .ToListAsync();
 
                 _logger.LogInformation("Found {Count} cached jobs for {Keyword} in {Location}", scrapedJobs.Count, keyword, location);
@@ -82,12 +83,18 @@ public class JobSearchController : ControllerBase
                 _logger.LogWarning(ex, "Error reading cached job listings for {Keyword}", keyword);
             }
 
-            var liveJobs = await _apifyService.FetchJobsAsync(keyword, location, country, pageSize);
+            var liveJobs = new List<ApifyJobResult>();
+            if (source is "All" or "Indeed" or "Live")
+                liveJobs.AddRange(await _apifyService.FetchJobsAsync(keyword,location,country,50));
+            if (source is "All" or "LinkedIn" or "Live")
+                liveJobs.AddRange(await _apifyService.FetchJobsAsync(keyword,location,country,50,true));
+            var liveKeys = liveJobs.Select(j=>$"{j.Title.Trim()}|{j.CompanyName.Trim()}|{j.Location.Trim()}").ToHashSet(StringComparer.OrdinalIgnoreCase);
             var seenJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var job in scrapedJobs)
             {
                 var key = $"{job.Title.Trim()}|{job.CompanyName.Trim()}|{job.Location.Trim()}";
-                if (!seenJobs.Add(key)) continue;
+                if (source is "Indeed" or "LinkedIn" or "Live" || liveKeys.Contains(key) ||
+                    source=="Demo" && !(job.CompanyName=="SkillForge Inc" && job.JobId<=5) || !seenJobs.Add(key)) continue;
 
                 response.ScrapedJobs.Add(new JobListingDto
                 {
@@ -99,7 +106,7 @@ public class JobSearchController : ControllerBase
                     SalaryRange = job.SalaryRange,
                     Currency = job.Currency,
                     Description = job.Description.Length > 500 ? job.Description[..500] + "..." : job.Description,
-                    ApplyUrl = job.ApplyUrl,
+                    ApplyUrl = ApifyJobService.SafeLink(job.ApplyUrl)?job.ApplyUrl:"",
                     WorkMode = job.WorkMode,
                     FetchedAt = job.FetchedAtUtc,
                     Source = job.CompanyName == "SkillForge Inc" && job.JobId <= 5 ? "Synthetic demo" : "Saved listing"
@@ -120,10 +127,10 @@ public class JobSearchController : ControllerBase
                     SalaryRange = job.SalaryRange,
                     Currency = job.Currency,
                     Description = job.Description.Length > 500 ? job.Description[..500] + "..." : job.Description,
-                    ApplyUrl = job.ApplyUrl,
+                    ApplyUrl = ApifyJobService.SafeLink(job.ApplyUrl)?job.ApplyUrl:"",
                     WorkMode = "",
-                    FetchedAt = DateTime.UtcNow,
-                    Source = "Apify live"
+                    FetchedAt = job.SyncedAt, ExternalId=job.ExternalId,
+                    Source = job.Source.EndsWith("fixture") ? job.Source : job.Source+" live"
                 });
             }
 
@@ -148,6 +155,7 @@ public class JobSearchController : ControllerBase
             }
 
             response.TotalScrapedJobs = response.ScrapedJobs.Count;
+            response.ScrapedJobs=response.ScrapedJobs.Skip((page-1)*pageSize).Take(pageSize).ToList();
             response.TotalCareerPages = response.CareerPageCards.Count;
 
             _logger.LogInformation($"Merged job search returned {response.TotalScrapedJobs} scraped jobs and {response.TotalCareerPages} career pages");
@@ -224,6 +232,7 @@ public class JobListingDto
     public string ApplyUrl { get; set; } = "";
     public string WorkMode { get; set; } = "";
     public DateTime FetchedAt { get; set; }
+    public string ExternalId { get; set; } = "";
     public string Source { get; set; } = "Apify Scraper";
 }
 

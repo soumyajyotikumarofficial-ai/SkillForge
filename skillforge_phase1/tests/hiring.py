@@ -12,7 +12,9 @@ def request(path, token=None, payload=None, expected=200, method=None, filename=
     if token: headers['Authorization']='Bearer '+token
     if filename:
         headers['Content-Type']='multipart/form-data; boundary=testboundary'
-        payload=(f'--testboundary\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: text/plain\r\n\r\n'+payload+'\r\n--testboundary--\r\n').encode()
+        if filename.endswith('.png'):
+            payload=(b'--testboundary\r\nContent-Disposition: form-data; name="file"; filename="logo.png"\r\nContent-Type: image/png\r\n\r\n'+payload+b'\r\n--testboundary--\r\n')
+        else: payload=(f'--testboundary\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: text/plain\r\n\r\n'+payload+'\r\n--testboundary--\r\n').encode()
     elif payload is not None:
         headers['Content-Type']='application/json'
         payload=json.dumps(payload).encode()
@@ -20,16 +22,27 @@ def request(path, token=None, payload=None, expected=200, method=None, filename=
     try: response=urllib.request.urlopen(req,timeout=120)
     except urllib.error.HTTPError as error: response=error
     data=response.read()
+    if response.status==429 and expected!= (400,429) and not filename:
+        time.sleep(61)
+        return request(path,token,json.loads(payload) if payload else None,expected,method)
     assert response.status in (expected if isinstance(expected,tuple) else (expected,)), (path,response.status,data[:180])
     if isinstance(expected,tuple): return response.status
     return (json.loads(data) if 'json' in response.headers.get_content_type() else data) if data else None
 
 def run(outbox):
+    guestPassword=secrets.token_urlsafe(20)
     def register(name,recruiter=False):
         auth='recruiter/auth/' if recruiter else 'Auth/'
         fields=dict(name=name,fullName=name,email=name+'@example.test',password=secrets.token_urlsafe(20),
                     companyName='North',designation='Lead',role='Recruiter' if recruiter else 'Candidate')
+        if name=='Guest': fields['password']=guestPassword
         result=request(auth+'register',None,fields)
+        if name in ('Builder','Owner'):
+            opposite='Auth/' if recruiter else 'recruiter/auth/'
+            login=request(opposite+'login',None,fields)
+            assert login['onboarding']==('Candidate' if recruiter else 'Recruiter')
+            request(opposite+'login',None,dict(fields,password='wrong'),401)
+            request(auth+'register',None,dict(fields,email=fields['email'].upper()),409)
         return request(auth+'login',None,fields)['token'],result.get('userId',result.get('credentialId'))
     def verify(user,kind='personal'):
         token,uid=user
@@ -50,8 +63,8 @@ def run(outbox):
     employer=register('Owner',True)
     r=employer[0]
     verify(employer)
-    request('account/recruiter',r,dict(fullName='Owner',company='North',designation='Manager',website='https://north.test',corporateEmail='owner@north.test'),method='PUT')
-    verify(employer,'corporate')
+    request('account/recruiter',r,dict(fullName='Owner',company='North',designation='Manager'),method='PUT')
+    assert not request('account',r)['corporateEmail']
     request('account/reviews',r,expected=403)
     vacancy=dict(roleTitle='Backend Engineer',jobDescription='Build APIs',requiredSkills='C#,SQL',preferredSkills='Azure',
                  technologyStack='.NET',hiringType='Experienced',minYears=1,maxYears=6,vacancies=2,locations='Mumbai',
@@ -62,6 +75,11 @@ def run(outbox):
     assert not request('hiring/jobs')
     review=request('account/reviews',reviewer[0])[0]
     request('account/reviews/'+str(review['id']),reviewer[0],dict(verification=review['verification'],approve=True))
+    import base64
+    logo=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=')
+    request('account/logo',c,logo,403,'PUT','logo.png')
+    request('account/logo',r,b'<script>',400,'PUT','logo.png')
+    request('account/logo',r,logo,200,'PUT','logo.png')
     request(route+'Published',r,{})
     assert request('hiring/jobs')[0]['vacancies']==2
     print('Verified email, review, draft and public job',flush=True)
@@ -108,18 +126,38 @@ def run(outbox):
     request(route+'Closed',outsider,{},404)
     request(path+'/resume',outsider,expected=404)
     request(path+'/status?status=Rejected',outsider,{},404)
-    guest=register('Guest')[0]
+    for _ in range(60):
+        incoming=request('account/notifications',r)
+        decisions=request('account/notifications',c)
+        if len(incoming)==1 and len(decisions)==2 and all(x['state']=='Simulated' for x in incoming+decisions): break
+        time.sleep(1)
+    else: raise AssertionError((incoming,decisions))
+    assert {x['title'] for x in decisions}=={'Shortlisted','Selected'}
+    guestUser=register('Guest')
+    verify(guestUser)
+    guest=guestUser[0]
+    request('account/recruiter',guest,dict(fullName='Guest',company='Orchid',designation='Director'),method='PUT')
+    switched=request('account/switch/Recruiter',guest,{})
+    assert switched['role']=='Recruiter'
+    request('hiring/applications',switched['token'],expected=403)
+    assert request('account',switched['token'])['candidateId']==request('account',guest)['candidateId']
+    request('Job',r,{},403)
+    request('account/google',None,dict(credential='invalid',role='Candidate',link=False),503)
+    assert not request('JobSearch/search?keyword=Developer&source=LinkedIn',guest)['scrapedJobs']
+    print('Verified dual login, optional email, legacy guard and simulated delivery after retry',flush=True)
     submission=request(resumes,guest,text,filename='guest.txt')
     suggestions=request('hiring/recommendations?locations=Mumbai&mode=Hybrid&notice=14',guest)
     assert suggestions[0]['score'] >= 80,suggestions
     if os.getenv('SF_BROWSER')=='1':
         alternate=''
         if os.getenv('SF_FILM'):
-            alternate=register('Taylor')[0]
+            altUser=register('Taylor')
+            verify(altUser)
+            alternate=altUser[0]
             alt=request(resumes,alternate,text,filename='backend.txt')
             request(apply+str(alt['resumeId']),alternate,{})
         subprocess.run(['node','node_modules/@playwright/test/cli.js','test','hiring.spec.js','--reporter=line','--workers=1','--output='+str(outbox/'browser')],
-            cwd='../frontend/frontend-app',env=dict(os.environ,SF_CANDIDATE=guest,SF_OWNER=r,SF_ALTERNATE=alternate),check=True)
+            cwd='../frontend/frontend-app',env=dict(os.environ,SF_GUEST_PASSWORD=guestPassword,SF_CANDIDATE=guest,SF_OWNER=r,SF_ALTERNATE=alternate),check=True)
         if alternate:
             assert request('hiring/applications',guest)[0]['status']=='Selected'
             guest=alternate
@@ -137,8 +175,9 @@ def run(outbox):
     request(apply+vid,c,{},404)
     assert not request('hiring/jobs')
     request(route+'Published',r,{})
-    request(route+'Closed',r,{})
     candidateRole=request('account/switch/Candidate',r,{})['token']
+    request(apply+vid,candidateRole,{},404)
+    request(route+'Closed',r,{})
     assert request('account/switch/Recruiter',candidateRole,{})['role']=='Recruiter'
     fresher=dict(vacancy,hiringType='Fresher',minYears=0,maxYears=1)
     request('hiring/draft',r,dict(fresher,minYears=3),400)
@@ -205,11 +244,22 @@ def run(outbox):
     groups=request(route+'/candidates',r)
     matches=groups[0]['candidates']
     assert len(matches)==1 and matches[0]['resumeVersionId']>0,groups
+    target=str(matches[0]['candidateId'])
+    select=route+'/candidates/'+target+'/select'
+    request(select,r,dict(teamRole=groups[0]['teamRole']))
+    request(select,r,dict(teamRole=groups[0]['teamRole']),409)
+    company='recruiter/jobs/'+str(draft['id'])+'/candidates'
+    request(company,r)
+    request(company+'/'+target+'/select',r,{})
+    request(company+'/'+target+'/select',r,{},409)
     current=request(resumes,guest)[0]
     submission=request('hiring/apply/'+str(draft['id'])+'?resumeId='+str(current['resumeId']),guest,{})
     for state in ['Under%20Review','Shortlisted','Interview%20Scheduled','Selected']:
         request('hiring/applications/'+str(submission['id'])+'/status?status='+state,r,{})
     assert request(route,r)['jobs'][0]['selected']==1
+    fixtures=request('JobSearch/search?keyword=fixture',guest)['scrapedJobs']
+    assert {x['externalId'] for x in fixtures}=={'123','abc'}
+    assert next(x for x in fixtures if x['externalId']=='123')['applyUrl']=='https://www.linkedin.com/jobs/view/123'
     for _ in range(41):
         if request('account/send/invalid',None,{},(400,429)) == 429:
             break
@@ -218,6 +268,8 @@ def run(outbox):
 
 with tempfile.TemporaryDirectory() as tmp:
     env=dict(os.environ,ASPNETCORE_ENVIRONMENT='Testing',DOTNET_ENVIRONMENT='Testing',TestOutbox=tmp,
+        Fixtures__LinkedIn=json.dumps([dict(jobId='123',jobTitle='Engineer',companyName='West',link='https://www.linkedin.com/jobs/view/123?tracking=remove'),dict(link='https://linkedin.com.invalid/jobs/view/123')]),
+        Fixtures__Indeed=json.dumps([dict(jobKey='abc',positionName='Analyst',company='North',externalApplyLink='https://north.test/jobs/1')]),
         Reviewers__0='2',PORT=str(port),Jwt__Key=secrets.token_urlsafe(42),
         Smtp__Host='127.0.0.1',Smtp__Port='1',Smtp__From='fake@example.test',Smtp__Password='test',
         Gemini__ApiKey='',Apify__ApiToken='',Google__ClientId='',

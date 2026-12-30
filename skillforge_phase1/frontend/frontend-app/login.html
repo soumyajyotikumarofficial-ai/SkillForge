@@ -15,17 +15,20 @@
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #275949 0%, #163d35 100%);
             min-height: 100vh;
             display: flex;
-            justify-content: center;
+            flex-direction: column;
             align-items: center;
-            padding: 20px;
+            padding: 0;
+            min-height: 100dvh;
         }
 
         .container {
             max-width: 450px;
-            width: 100%;
+            width: calc(100% - 32px);
+            margin: auto;
+            padding: 22px 0 36px;
         }
 
         .logo-section {
@@ -82,14 +85,14 @@
         }
 
         .role-btn:hover {
-            border-color: #667eea;
-            background: #f9f9ff;
+            border-color: #275949;
+            background: #f7f8f4;
         }
 
         .role-btn.active {
-            border-color: #667eea;
-            background: #f0f0ff;
-            color: #667eea;
+            border-color: #275949;
+            background: #e4ede6;
+            color: #275949;
         }
 
         .role-btn .icon {
@@ -111,7 +114,7 @@
         .role-action-btn {
             width: 100%;
             padding: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #275949 0%, #163d35 100%);
             color: white;
             border: none;
             border-radius: 5px;
@@ -173,8 +176,8 @@
         }
 
         .hiring-mode-btn:hover {
-            border-color: #667eea;
-            background: #f9f9ff;
+            border-color: #275949;
+            background: #f7f8f4;
         }
 
         .hiring-mode-btn strong {
@@ -212,7 +215,7 @@
         .form-header button {
             background: none;
             border: none;
-            color: #667eea;
+            color: #275949;
             font-size: 24px;
             cursor: pointer;
         }
@@ -224,8 +227,8 @@
         }
 
         .form-header .role-badge {
-            background: #f0f0ff;
-            color: #667eea;
+            background: #e4ede6;
+            color: #275949;
             padding: 4px 12px;
             border-radius: 20px;
             font-size: 12px;
@@ -255,8 +258,8 @@
 
         .form-group input:focus {
             outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            border-color: #275949;
+            box-shadow: 0 0 0 3px rgba(22, 61, 53, 0.1);
         }
 
         .form-group input.error {
@@ -292,7 +295,7 @@
         .submit-btn {
             width: 100%;
             padding: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: linear-gradient(135deg, #275949 0%, #163d35 100%);
             color: white;
             border: none;
             border-radius: 5px;
@@ -319,7 +322,7 @@
         }
 
         .toggle-form a {
-            color: #667eea;
+            color: #275949;
             cursor: pointer;
             font-weight: 600;
             text-decoration: none;
@@ -340,7 +343,7 @@
 
         .spinner {
             border: 3px solid #f3f3f3;
-            border-top: 3px solid #667eea;
+            border-top: 3px solid #275949;
             border-radius: 50%;
             width: 30px;
             height: 30px;
@@ -480,8 +483,10 @@
     <script type="module" src="./src/theme.js"></script>
 </head>
 
-<body>
-    <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
+<body class="login-page">
+    <div class="auth-tools">
+        <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle>☾ Dark mode</button>
+    </div>
     <div class="container">
         <div class="logo-section">
             <img class="sf-logo" src="./assets/skillforge-logo.svg" data-theme-logo data-light-src="./assets/skillforge-logo.svg" data-dark-src="./assets/skillforge-logo-inverse.svg" alt="SkillForge AI">
@@ -522,14 +527,14 @@
 
         <div class="auth-form" id="authForm">
             <div class="form-header">
-                <button onclick="backToRoleSelection()">←</button>
+                <button aria-label="Back to role selection" onclick="backToRoleSelection()">←</button>
                 <h2 id="formTitle">Login</h2>
                 <span class="role-badge" id="roleBadge">Candidate</span>
             </div>
 
             <div class="success-message" id="successMessage"></div>
 
-            <form id="loginForm" style="display: none;"><button type="button" class="theme-toggle" id="hiringOpen">Google sign-in or reset password</button>
+            <form id="loginForm" style="display: none;">
                 <div class="form-group">
                     <label>Username or Email</label>
                     <input type="text" id="loginUsername" placeholder="Enter your username or email" required>
@@ -544,7 +549,7 @@
                 </div>
 
                 <label
-                    style="display: flex; align-items: center; gap: 8px; color: #666; font-size: 13px; margin: -8px 0 20px;">
+                    style="display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 13px; margin: -8px 0 20px;">
                     <input type="checkbox" id="rememberEmail" style="width: auto;"> Remember my email on this device
                 </label>
 
@@ -553,6 +558,7 @@
                 </div>
 
                 <button type="submit" class="submit-btn" id="loginSubmitBtn">Login</button>
+                <button type="button" class="theme-toggle" id="hiringOpen">Google sign-in or reset password</button>
 
                 <div class="toggle-form">
                     Don't have an account? <a onclick="switchToRegister()">Sign Up</a>
@@ -639,7 +645,6 @@
 
         function selectRole(role) {
             selectedRole = role;
-            console.log('Role selected:', role);
 
             // Update button states
             document.getElementById('roleBtn-candidate').classList.remove('active');
@@ -653,7 +658,6 @@
         function proceedWithRole() {
             if (!selectedRole) return;
 
-            console.log('Proceeding with role:', selectedRole);
             const roleText = selectedRole === 'candidate' ? 'Candidate' : 'Recruiter';
             document.getElementById('roleBadge').textContent = roleText;
 
@@ -717,7 +721,6 @@
         // ========== API CALL HELPER WITH RE-TRY ENGINE ==========
         async function fetchWithFallback(endpoint, options, attempt = 0) {
             const currentUrl = `${API_URL}${endpoint}`;
-            console.log(`Routing execution pipeline to target node: ${currentUrl}`);
 
             try {
                 const response = await fetch(currentUrl, options);
@@ -758,7 +761,7 @@
             loader.classList.add('show');
 
             try {
-                console.log('Logging in user tracking metric:', username);
+
                 // Route to the correct backend auth controller for the selected role -
                 // recruiters live in a separate table/endpoint from candidates.
                 const loginEndpoint = selectedRole === 'recruiter' ? '/api/recruiter/auth/login' : '/api/Auth/login';
@@ -775,7 +778,6 @@
                 }
 
                 const data = JSON.parse(textData);
-                console.log('Login engine parsed payload:', data);
 
                 if (response.ok && data.token) {
                     if (selectedRole === 'recruiter' && document.getElementById('rememberEmail').checked) {
@@ -783,15 +785,18 @@
                     } else if (selectedRole === 'recruiter') {
                         localStorage.removeItem('rememberedRecruiterEmail');
                     }
-                    // Save token & profile info
+                    if (data.onboarding) {
+                        const role=data.role.toLowerCase()
+                        Object.assign(localStorage,{token:data.token,role,username:data.username,companyName:data.companyName||''})
+                        location.assign(role+'-dashboard.html#account')
+                        return
+                    }
                     localStorage.setItem('token', data.token);
                     localStorage.setItem('username', selectedRole === 'recruiter' ? (data.fullName || username) : (data.username || username));
                     localStorage.setItem('role', selectedRole);
                     if (selectedRole === 'recruiter') {
                         localStorage.setItem('companyName', data.companyName || '');
                     }
-
-                    console.log('Login successful, routing document reference...');
 
                     if (selectedRole === 'candidate') {
                         window.location.href = '/candidate-dashboard.html';
@@ -855,7 +860,7 @@
             loader.classList.add('show');
 
             try {
-                console.log('Registering user data footprint:', username, email, selectedRole);
+
                 const isRecruiter = selectedRole === 'recruiter';
                 const registerEndpoint = isRecruiter ? '/api/recruiter/auth/register' : '/api/Auth/register';
                 const registerPayload = isRecruiter
@@ -874,7 +879,6 @@
                 }
 
                 const data = JSON.parse(textData);
-                console.log('Register engine response parsed:', data);
 
                 if (response.ok) {
                     // Registration endpoints don't return a JWT - log in immediately to obtain a real one.
@@ -896,8 +900,6 @@
                     if (isRecruiter) {
                         localStorage.setItem('companyName', loginData.companyName || companyName);
                     }
-
-                    console.log('Registration complete. Loading user identity profile...');
 
                     if (selectedRole === 'candidate') {
                         window.location.href = '/candidate-dashboard.html';
@@ -948,7 +950,6 @@
             }
         });
 
-        console.log('Active UI Login page module initialization finalized.');
     </script>
 <script type="module" src="./src/hiring.js"></script>
 </body>

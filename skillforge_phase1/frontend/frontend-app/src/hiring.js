@@ -88,7 +88,7 @@ function session(data) {
   localStorage.setItem('role',role)
   localStorage.setItem('username',data.username)
   localStorage.setItem('companyName',data.companyName||'')
-  location.assign(role+'-dashboard.html')
+  location.assign(role+'-dashboard.html'+(data.onboarding?'#account':''))
 }
 async function google(link) {
   const {clientId}=await api('account/google')
@@ -154,19 +154,30 @@ async function account() {
       })
     }
   }
+  if(recruiter && a.verification==='Verified') {
+    const brand=card('Company logo for recruitment email')
+    const logo=field(brand,'file','Authorized PNG - 512 x 512 maximum, 128 KB','file')
+    logo.accept='image/png'
+    button(brand,'Upload logo',async()=>{
+      if(!logo.reportValidity()) return
+      const data=new FormData()
+      data.append('file',logo.files[0])
+      await api('account/logo',data,'PUT')
+      return 'Logo saved.'
+    })
+  }
   const review=a.verification?.startsWith('Review:')
   const form=el(body,'form')
   el(form,'h3',a.recruiterId?'Recruiter profile':'Add a recruiter profile')
-  note(form,review?'Corporate email verified. Hiring authority review pending.':a.verification||'Use a separate corporate email.')
+  note(form,review?'Hiring authority review pending.':a.verification||'Company email and website are optional.')
   const fields=el(form,'div','','sf-fields')
-  for(const [key,label,type] of [['fullName','Full name'],['company','Company'],['designation','Designation'],['website','Company website','url'],['corporateEmail','Corporate email','email']])
-    field(fields,key,label,type,a[key])
-  submit(form,'Save and start verification',async data=>{
+  for(const [key,label,type] of [['fullName','Full name'],['company','Company'],['designation','Designation'],['website','Website (optional)','url'],['corporateEmail','Company email (optional)','email'],['contact','Contact (optional)','text'],['hiringPreferences','Hiring preferences (optional)','text']])
+    field(fields,key,label,type,a[key]||'',['fullName','company','designation'].includes(key))
+  submit(form,'Submit for authority review',async data=>{
     if((review||a.verification==='Verified') && !confirm('Editing this profile requires a new authority review. Continue?')) return
     await api('account/recruiter',data,'PUT')
     await show(account)
   })
-  if(a.corporateEmail && !review && a.verification!=='Verified') verification('corporate','Verify '+a.corporateEmail)
 }
 async function assessments() {
   const versions=await api('Candidate/resumes')
@@ -175,6 +186,19 @@ async function assessments() {
     const cardNode=card(v.fileName+(v.isActive?' · Selected':''))
     const info=await api('Candidate/resumes/'+v.resumeId+'/assessment')
     note(cardNode,info.source+' · Résumé quality '+info.score+'/100 · Version '+v.resumeId)
+    if(info.scoreBreakdown) {
+      note(cardNode,'Document quality only. This score does not predict hiring decisions.')
+      for(const [key,label] of Object.entries({clarity:'Clarity',skillsInContext:'Skills in context',ownership:'Individual contribution',impact:'Outcomes and validation'})) {
+        const line=el(cardNode,'label',label+' '+info.scoreBreakdown[key]+'/25')
+        const bar=el(line,'progress')
+        bar.max=25
+        bar.value=info.scoreBreakdown[key]
+        bar.style.display='block'
+        bar.style.width='100%'
+      }
+      if(info.analysisModel) note(cardNode,'Model: '+info.analysisModel)
+    }
+    if(info.summary) note(cardNode,info.summary)
     for(const key of ['strengths','weaknesses','skills','experience','projects','missing','recommendations','roles','evidence']) {
       if(info[key]?.length) {
         el(cardNode,'strong',key[0].toUpperCase()+key.slice(1))
@@ -189,14 +213,51 @@ async function assessments() {
     })
   }
 }
+let source='SkillForge', searchTerm='', resultPage=1
 async function vacancies() {
+  if(candidate) {
+    const panel=card('Find jobs')
+    const filters=row(panel)
+    const choice=field(filters,'source','Source',['All','SkillForge','Indeed','LinkedIn','Live','Demo'],source)
+    const term=field(filters,'query','Role or skill','search',searchTerm,false)
+    button(filters,'Search',async()=>{
+      source=choice.value
+      searchTerm=term.value.trim()
+      resultPage=1
+      await show(vacancies)
+    })
+    if(source!=='SkillForge') {
+      if(!searchTerm) note(panel,'Enter a role or skill to search external and saved listings.')
+      else {
+        const params=new URLSearchParams({keyword:searchTerm,source,page:resultPage,pageSize:10})
+        const data=await api('JobSearch/search?'+params)
+        if(!data.scrapedJobs.length) note(panel,'No results from available providers. Try another source or check SkillForge vacancies.')
+        for(const job of data.scrapedJobs) {
+          const item=card(job.title)
+          note(item,[job.source,job.companyName,job.location,new Date(job.fetchedAt).toLocaleDateString()].join(' / '))
+          if(job.applyUrl && job.source!=='Synthetic demo') {
+            const url=new URL(job.applyUrl)
+            if(url.protocol==='https:') {
+              const link=el(item,'a','Apply externally at '+url.hostname)
+              link.href=url.href
+              link.target='_blank'
+              link.rel='noopener noreferrer'
+            }
+          }
+        }
+        for(const step of [-1,1]) if(step<0?resultPage>1:data.totalScrapedJobs>resultPage*10)
+          button(panel,step<0?'Previous':'Next',async()=>{resultPage+=step;await show(vacancies)})
+      }
+      if(source!=='All') return
+    }
+  }
   let jobs=await api('hiring/jobs')
   const versions=candidate?await api('Candidate/resumes'):[]
   const applied=candidate?await api('hiring/applications'):[]
   const insights=new Map()
   if(candidate && versions.length) {
     const preferences=card('Recommended for your selected resume')
-    note(preferences,'Ranked using skills and your dashboard preferences. Application skill coverage is calculated separately for the submitted version.')
+    note(preferences,'SkillForge ranks matches by skills and preferences. Scores do not predict hiring decisions. Application skill coverage is calculated separately for the submitted version.')
     const notice=field(preferences,'notice','Notice period in days (optional)','number',sessionStorage.getItem('sf-notice')||'',false)
     button(row(preferences),'Update recommendations',async()=>{
       if(!notice.reportValidity()) return
@@ -210,9 +271,11 @@ async function vacancies() {
     const results=await api('hiring/recommendations?'+params)
     jobs=results.map(result=>{insights.set(result.job.id,result);return result.job})
   }
+  if(candidate && searchTerm) jobs=jobs.filter(j=>[j.roleTitle,j.companyName,j.requiredSkills].join(' ').toLowerCase().includes(searchTerm.toLowerCase()))
   if(!jobs.length) note(body,'No published SkillForge vacancies right now.')
   for(const job of jobs) {
     const box=describe(job)
+    note(box,'SkillForge - Internal vacancy')
     const insight=insights.get(job.id)
     if(insight) note(box,'Job match '+insight.score+'/100 - '+(insight.reasons.join(', ')||'Limited evidence')+
       (insight.gaps.length?' | Missing skills: '+insight.gaps.join(', '):''))
@@ -225,7 +288,7 @@ async function vacancies() {
       const select=field(box,'version','Share this résumé with '+job.companyName,[])
       for(const v of versions) select.add(new Option(v.fileName,v.resumeId,false,v.isActive))
       button(row(box),'Apply and share résumé',async()=>{
-        await api('hiring/apply/'+job.id+'?resumeId='+select.value,{})
+        await api('hiring/apply/'+job.id+'?resumeId='+select.value+(sessionStorage.getItem('sf-notice')?'&notice='+encodeURIComponent(sessionStorage.getItem('sf-notice')):''),{})
         await show(applications)
       })
     }
@@ -331,8 +394,13 @@ async function show(view) {
   for(const [node,fn] of navigation) node.setAttribute('aria-current',String(fn===view))
   await view()
 }
-const screens=candidate?[['Applications',applications],['Open jobs',vacancies],['Résumés',assessments],['Account',account]]:
-  recruiter?[['Vacancies',manage],['Account',account]]:
+async function notifications(){
+  const items=await api('account/notifications')
+  if(!items.length) note(body,'Application and selection updates will appear here.')
+  for(const item of items) note(card(item.title),new Date(item.created).toLocaleString()+' - Email: '+item.state)
+}
+const screens=candidate?[['Applications',applications],['Open jobs',vacancies],['Résumés',assessments],['Account',account],['Notifications',notifications]]:
+  recruiter?[['Vacancies',manage],['Account',account],['Notifications',notifications]]:
   login?[['Google',()=>google(false)],['Reset password',()=>verification('reset','Password reset')]]:[['Open jobs',vacancies]]
 const navigation=screens.map(([title,fn])=>[button(tabs,title,()=>show(fn)),fn])
 const close=button(tabs,'×',()=>dialog.close())
@@ -346,8 +414,14 @@ document.getElementById('hiringOpen').onclick=()=>{
 api('mode').then(info=>{
   demoMode=info?.demo===true
   if(demoMode) {
-    const banner=el(document.body,'div','Synthetic demo · Local estimates · Email off','sf-demo')
-    document.body.prepend(banner)
+    const banner=el(document.body,'div',info.liveResumeAnalysis?'Demo | Gemini resume analysis enabled | Email off':'Synthetic demo · Local estimates · Email off','sf-demo')
+    const host=document.querySelector('.auth-tools') || document.body
+    host.prepend(banner)
   }
 }).catch(()=>{})
 if(recruiter && /^#(hiring|job-\d+)$/.test(location.hash)) document.getElementById('hiringOpen').click()
+
+if ((candidate || recruiter) && location.hash==='#account') {
+  dialog.showModal()
+  perform(()=>show(account))
+}

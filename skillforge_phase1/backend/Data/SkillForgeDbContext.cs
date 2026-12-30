@@ -13,6 +13,7 @@ public class SkillForgeDbContext : DbContext
         _logger = logger;
     }
 
+    public DbSet<RecruitmentNotice> Notices { get; set; }
     public DbSet<User> Users { get; set; }
     public DbSet<AccountCredential> AccountCredentials { get; set; }
     public DbSet<Candidate> Candidates { get; set; }
@@ -38,6 +39,7 @@ public class SkillForgeDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<JobApplication>().HasOne(a => a.Resume).WithMany().HasForeignKey(a => a.ResumeVersionId);
+        modelBuilder.Entity<RecruitmentNotice>().HasIndex(n => new { n.State, n.Due });
         modelBuilder.Entity<JobApplication>().HasIndex(a => new { a.JobId, a.CandidateId }).IsUnique();
         modelBuilder.Entity<CandidateResume>().HasIndex(r => new { r.CandidateId, r.Slot }).IsUnique();
         modelBuilder.Entity<AccountCredential>().Property(a => a.SessionVersion).IsConcurrencyToken();

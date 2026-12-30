@@ -18,3 +18,11 @@ frontend/frontend-app/node_modules/
 
 /secrets.env
 /secrets.txt
+
+/skillforge_phase1/backend/extracted-pdf.txt
+/skillforge_phase1/diff1.txt
+/skillforge_phase1/diff2.txt
+/skillforge_phase1/diffstat.txt
+/skillforge_phase1/tests/__pycache__/
+
+/skillforge_phase1/Showcase/

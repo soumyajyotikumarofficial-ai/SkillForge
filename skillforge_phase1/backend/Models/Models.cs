@@ -213,6 +213,9 @@ public class CandidateResume
 
 public class Recruiter
 {
+    public string? Contact { get; set; }
+    public byte[]? ApprovedLogo { get; set; }
+    public string? HiringPreferences { get; set; }
     public string CorporateEmail { get; set; } = "";
     public string Website { get; set; } = "";
     public string Verification { get; set; } = "Unverified";
@@ -374,4 +377,19 @@ public class MailChallenge
     public string Purpose { get; set; } = "";
     public string Address { get; set; } = "";
     public DateTime Expires { get; set; }
+}
+
+public class RecruitmentNotice
+{
+    public string Id { get; set; } = "";
+    public int RecipientId { get; set; }
+    public AccountCredential Recipient { get; set; } = null!;
+    public int RecruiterId { get; set; }
+    public Recruiter Recruiter { get; set; } = null!;
+    public string Title { get; set; } = "";
+    public string Details { get; set; } = "";
+    public string State { get; set; } = "Pending";
+    public int Attempts { get; set; }
+    public DateTime Created { get; set; } = DateTime.UtcNow;
+    public DateTime Due { get; set; } = DateTime.UtcNow;
 }

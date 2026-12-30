@@ -211,7 +211,7 @@ public class JobController : ControllerBase
 
             if (!Uri.IsWellFormedUriString(targetUrl, UriKind.Absolute) ||
                 !Uri.TryCreate(targetUrl, UriKind.Absolute, out var destination) ||
-                destination.Scheme is not ("https" or "http") || destination.UserInfo.Length != 0)
+                !SkillForge.API.Services.ApifyJobService.SafeLink(destination.AbsoluteUri) || destination.UserInfo.Length != 0)
                 return BadRequest(new { error = "The job apply URL is not valid." });
 
             return Redirect(targetUrl);
@@ -224,7 +224,7 @@ public class JobController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CreateJob([FromBody] CreateJobRequest request)
     {
         if (request == null)
@@ -302,7 +302,7 @@ public class JobController : ControllerBase
     }
 
     [HttpGet("{jobId}/candidates")]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> GetJobCandidates(int jobId)
     {
         try
@@ -348,7 +348,7 @@ public class JobController : ControllerBase
     }
 
     [HttpGet("skills/count")]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Policy = "Verified")]
     public async Task<IActionResult> GetSkillsCount()
     {
         try
@@ -375,7 +375,7 @@ public class JobController : ControllerBase
     }
 
     [HttpGet("analysis/by-technology")]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Policy = "Verified")]
     public async Task<IActionResult> GetTechnologyAnalysis()
     {
         try
@@ -420,7 +420,7 @@ public class JobController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteJob(int id)
     {
         try
@@ -443,7 +443,7 @@ public class JobController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Recruiter")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateJob(int id, [FromBody] UpdateJobRequest request)
     {
         try

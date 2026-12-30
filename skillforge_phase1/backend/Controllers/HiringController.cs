@@ -129,11 +129,12 @@ public class HiringController(SkillForgeDbContext db) : ControllerBase
     }
 
     [HttpPost("apply/{id:int}"), Authorize(Roles = "Candidate")]
-    public async Task<IActionResult> Apply(int id, int resumeId)
+    public async Task<IActionResult> Apply(int id, int resumeId, int? notice=null)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
+        if (notice is <0 or >365) return BadRequest();
         await LockJob(id);
-        var j = await PublicJobs.SingleOrDefaultAsync(x => x.Id == id && x.Recruiter!.CredentialId != AccountId);
+        var j = await PublicJobs.Include(x=>x.Recruiter).SingleOrDefaultAsync(x => x.Id == id && x.Recruiter!.CredentialId != AccountId);
         if (j == null) return NotFound();
         var candidate = await db.Candidates.SingleAsync(c => c.CredentialId == AccountId);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(501,{candidate.CandidateId})");
@@ -149,7 +150,13 @@ public class HiringController(SkillForgeDbContext db) : ControllerBase
         var application = new JobApplication { JobId=id, CandidateId=candidate.CandidateId, ResumeVersionId=resumeId,
             MatchScore = required.Length == 0 ? null : 100 * matched / required.Length,
             History = [new ApplicationEvent { Status="Applied" }] };
+        if (!await db.AccountCredentials.AnyAsync(x=>x.Id==AccountId && x.EmailVerified)) return Forbid();
         db.Applications.Add(application);
+        db.Notices.Add(new RecruitmentNotice {
+            Id=$"apply/{id}/{candidate.CandidateId}", RecipientId=j.Recruiter!.CredentialId!.Value, RecruiterId=j.RecruiterId,
+            Title="Application received",
+            Details=$"{candidate.FullName} - SF-C-{candidate.CandidateId:D5}\n{j.RoleTitle} - Job {id}\nExperience (years): {candidate.YearsOfExperience}\nRelevant skills: {string.Join(", ",required.Intersect(parsed?.Skills ?? [],StringComparer.OrdinalIgnoreCase))}\nResume R{resume.Slot} - version {resumeId} - {application.AppliedAt:u}" + (notice.HasValue?$"\nNotice: {notice} days":"")
+        });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Ok(new { application.Id,application.Status });
@@ -205,6 +212,13 @@ public class HiringController(SkillForgeDbContext db) : ControllerBase
             status is not ("Rejected" or "Withdrawn") && (a.Status,status) is not
             (("Applied","Under Review") or ("Under Review","Shortlisted") or
             ("Shortlisted","Interview Scheduled") or ("Interview Scheduled","Selected"))) return Conflict();
+        if (status is "Shortlisted" or "Selected")
+        {
+            var j = await db.CompanyJobRequests.SingleAsync(j=>j.Id==a.JobId);
+            var c = await db.Candidates.SingleAsync(c=>c.CandidateId==a.CandidateId);
+            if (c.CredentialId is int recipient)
+                db.Notices.Add(NoticeDelivery.ForJob($"application/{a.Id}/{status}",recipient,j,status));
+        }
         a.Status = status;
         a.History.Add(new ApplicationEvent { Status=status });
         try { await db.SaveChangesAsync(); }

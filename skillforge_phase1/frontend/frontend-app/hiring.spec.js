@@ -59,14 +59,29 @@ test('SkillForge vacancies, application and shortlist on the isolated API', asyn
     page.setDefaultTimeout(240000)
     page.on('pageerror',e=>console.error('Page error',e.message))
     page.on('pageerror', error=>errors.push(error.message))
-    if (role) await page.addInitScript(({role,token})=>{
+    const nativeLogin=role==='candidate' && token===process.env.SF_CANDIDATE && process.env.SF_GUEST_PASSWORD
+    if (role && !nativeLogin) await page.addInitScript(({role,token})=>{
+      if(localStorage.token) return
       localStorage.setItem('role',role)
       localStorage.setItem('username','Demo')
       localStorage.setItem('companyName','North')
       localStorage.setItem('token',token)
     },{role,token})
-    await page.goto(origin+'/'+(role?role+'-dashboard':'landing')+'.html',{waitUntil:'domcontentloaded'})
+    if(nativeLogin) {
+      await page.goto(origin+'/login.html',{waitUntil:'domcontentloaded'})
+      await page.locator('#roleBtn-candidate').click()
+      await page.locator('#roleActionBtn').click()
+      await page.locator('#loginUsername').fill('Guest')
+      await mark(page.locator('#loginForm'),'signin')
+      await page.locator('#loginPassword').fill(process.env.SF_GUEST_PASSWORD)
+      await page.locator('#loginSubmitBtn').click()
+      await page.waitForURL('**/candidate-dashboard.html')
+    } else await page.goto(origin+'/'+(role?role+'-dashboard':'landing')+'.html',{waitUntil:'domcontentloaded'})
     await page.locator('#sf-hiring').waitFor({state:'attached'})
+    if(!role && film) {
+      await mark(page.locator('#sf-hiring'),'landing')
+      await page.screenshot({path:resolve(film,'landing.png'),animations:'disabled'})
+    }
     await page.locator('#hiringOpen').click()
     return page.locator('#sf-hiring')
   }
@@ -94,6 +109,21 @@ test('SkillForge vacancies, application and shortlist on the isolated API', asyn
   await mark(candidate,'browse')
   await candidate.getByText('Open jobs',{exact:true}).click()
   await expect(candidate).toContainText('Job match')
+  if(film) {
+    const search=async(source,term)=>{
+      await candidate.locator('[name=source]').selectOption(source)
+      await candidate.locator('[name=query]').fill(term)
+      await candidate.getByRole('button',{name:'Search',exact:true}).click()
+    }
+    await search('Live','Engineer')
+    await expect(candidate).toContainText('LinkedIn fixture')
+    await expect(candidate).toContainText('Indeed fixture')
+    await mark(candidate,'sources')
+    await search('SkillForge','')
+    await expect(candidate).toContainText('Job match')
+    await candidate.getByText('Apply and share',{exact:false}).scrollIntoViewIfNeeded()
+    await mark(candidate,'match')
+  }
   await capture(candidate, '02')
   await candidate.getByText('Apply and share résumé').click()
   await expect(candidate).toContainText('Applied')
@@ -126,6 +156,16 @@ test('SkillForge vacancies, application and shortlist on the isolated API', asyn
   await candidate.getByRole('button',{name:'Account'}).click()
   await expect(candidate).toContainText('SF-C-')
   await mark(candidate,'profile')
+  await candidate.getByRole('button',{name:'Notifications'}).click()
+  await expect(candidate).toContainText('Shortlisted')
+  await mark(candidate,'notifications')
+  await candidate.getByRole('button',{name:'Account'}).click()
+  await candidate.getByRole('button',{name:'Switch to Recruiter'}).click()
+  await candidate.page().waitForURL('**/recruiter-dashboard.html')
+  await candidate.page().locator('#hiringOpen').click()
+  await candidate.getByRole('button',{name:'Account'}).click()
+  await expect(candidate).toContainText('SF-R-')
+  await mark(candidate,'switched')
   await finish(candidate)
   const page=owner.page()
   console.log('Opening project planner')

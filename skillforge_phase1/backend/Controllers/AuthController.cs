@@ -55,6 +55,8 @@ public class AuthController : ControllerBase
         }
 
         var normalizedEmail = AccountValidationService.NormalizeEmail(request.Email).ToLowerInvariant();
+        if (!System.Net.Mail.MailAddress.TryCreate(normalizedEmail,out var address) ||
+            address.Address!=normalizedEmail || !address.Host.Contains('.')) return BadRequest(new {error="Enter a valid email."});
         var username = AccountValidationService.NormalizeUsername(request.Name);
         var resolvedUsername = string.IsNullOrWhiteSpace(username) ? normalizedEmail.Split('@')[0] : username;
 
@@ -100,7 +102,6 @@ public class AuthController : ControllerBase
             return Conflict(new { error = "An account with this email or username already exists." });
         }
 
-        _logger.LogInformation("Registered new user {Email} with role {Role}", normalizedEmail, role);
         return Ok(new { success = true, userId = credential.Id, username = credential.Username, role = "Candidate", candidateId = candidate.CandidateId });
     }
 
@@ -116,46 +117,12 @@ public class AuthController : ControllerBase
         // Accept either the account email or the chosen username in the same "Email" field,
         // since the login form only presents a single identifier input.
         var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
-        var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
-            (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
-            && c.CandidateProfile != null);
-
-        if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
-        {
-            return Unauthorized(new { error = "Invalid email/username or password." });
-        }
-
-        var token = GenerateJwtToken(credential);
-        return Ok(new { success = true, token, userId = credential.Id, username = credential.Username, role = "Candidate" });
-    }
-
-    private string GenerateJwtToken(AccountCredential credential)
-    {
-        var jwtKey = _configuration["Jwt:Key"]
-            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
-        var jwtIssuer = _configuration["Jwt:Issuer"] ?? "SkillForge";
-        var jwtAudience = _configuration["Jwt:Audience"] ?? "SkillForgeUsers";
-
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
-        {
-            new Claim("sv", credential!.SessionVersion.ToString()),
-            new Claim(ClaimTypes.NameIdentifier, credential.Id.ToString()),
-            new Claim(ClaimTypes.Name, credential.Username),
-            new Claim(ClaimTypes.Email, credential.Email),
-            new Claim(ClaimTypes.Role, "Candidate")
-        };
-
-        var token = new JwtSecurityToken(
-            issuer: jwtIssuer,
-            audience: jwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(24),
-            signingCredentials: credentials
-        );
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var account = _dbContext.AccountCredentials.Include(a => a.RecruiterProfile)
+            .Include(a => a.CandidateProfile).FirstOrDefault(a => normalizedIdentifier.Contains("@")
+                ? a.Email.ToLower() == normalizedIdentifier : a.Username.ToLower() == normalizedIdentifier);
+        if (account == null || !account.PasswordHash.StartsWith("$2") ||
+            !BCrypt.Net.BCrypt.Verify(request.Password, account.PasswordHash))
+            return Unauthorized(new { error = "Invalid credentials." });
+        return AccountController.Issue(account, "Candidate", _configuration);
     }
 }

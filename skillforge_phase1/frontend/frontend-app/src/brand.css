@@ -34,6 +34,46 @@
     --shadow-card: 0 16px 38px rgba(0, 0, 0, .2);
 }
 
+/* Product surfaces share a warm neutral scale. Marketing retains its own theme. */
+body:not(.landing-page), #sf-hiring {
+    --primary: #163d35;
+    --primary-hover: #285549;
+    --primary-dark: #102e28;
+    --on-primary: #fffefa;
+    --nav-bg: #163d35;
+    --bg-main: #f6f5ef;
+    --bg-card: #fffefa;
+    --surface-soft: #f4f6f1;
+    --accent: #e4ede6;
+    --border: #d7ded5;
+    --text-dark: #202b2a;
+    --text-muted: #53645e;
+    --success: #27644e;
+    --shadow-card: 0 5px 18px rgb(32 43 42 / 5%);
+    accent-color: var(--primary);
+}
+
+:root[data-theme="dark"] :is(body:not(.landing-page), #sf-hiring) {
+    --primary: #accfbc;
+    --primary-hover: #c4dfcf;
+    --primary-dark: #d2e7da;
+    --on-primary: #132c24;
+    --nav-bg: #10241f;
+    --bg-main: #141c19;
+    --bg-card: #202b27;
+    --surface-soft: #19241f;
+    --accent: #30443a;
+    --border: #41534a;
+    --text-dark: #f3f3e9;
+    --text-muted: #b5c3ba;
+    --success: #94c7ab;
+    --shadow-card: none;
+}
+
+body:not(.landing-page) :focus-visible {
+    outline-color: #aa7940;
+}
+
 * {
     scrollbar-color: var(--border) transparent;
 }
@@ -183,7 +223,7 @@ body > header {
     width: 230px;
     height: 230px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(113, 103, 248, .13), transparent 69%);
+    background: radial-gradient(circle, rgba(181, 138, 83, .13), transparent 69%);
     content: "";
     pointer-events: none;
 }
@@ -243,7 +283,7 @@ body > main input:focus,
 body > main textarea:focus,
 body > main select:focus {
     border-color: var(--primary);
-    outline: 3px solid rgba(113, 103, 248, .15);
+    outline: 3px solid rgba(181, 138, 83, .15);
     box-shadow: none;
 }
 
@@ -253,8 +293,9 @@ body > main select:focus {
 .select-candidate {
     border: 0;
     border-radius: 10px;
-    background: linear-gradient(115deg, #5148e5, #7465ed);
-    box-shadow: 0 7px 16px rgba(81, 72, 229, .18);
+    background: var(--primary);
+    color: var(--on-primary);
+    box-shadow: 0 7px 16px rgba(22, 61, 53, .18);
     transition: filter .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
@@ -263,14 +304,18 @@ body > main select:focus {
 .primary:hover,
 .select-candidate:hover {
     transform: translateY(-1px);
-    filter: brightness(1.07);
-    box-shadow: 0 10px 20px rgba(81, 72, 229, .22);
+    background: var(--primary-hover);
+    box-shadow: 0 10px 20px rgba(22, 61, 53, .22);
 }
 
 .action-btn:disabled,
 .live-search-button:disabled,
 .primary:disabled,
 .select-candidate:disabled {
+    color: var(--text-muted);
+    background: var(--accent);
+    box-shadow: none;
+    opacity: 1;
     transform: none;
 }
 
@@ -297,8 +342,8 @@ body > main select:focus {
 .job-card:hover,
 .live-result-card:hover,
 .career-result-card:hover {
-    border-color: rgba(113, 103, 248, .55);
-    box-shadow: 0 10px 26px rgba(30, 40, 80, .08);
+    border-color: rgba(181, 138, 83, .55);
+    box-shadow: 0 10px 26px rgba(32, 43, 42, .08);
 }
 
 .skill-badge,
@@ -333,7 +378,7 @@ body > main select:focus {
 .career-link {
     border-color: var(--primary);
     background: var(--primary);
-    color: #fff;
+    color: var(--on-primary);
 }
 
 .live-apply-link:hover,
@@ -369,7 +414,7 @@ body > main select:focus {
 .saved-jobs-toggle:hover,
 .bookmark-job-button:hover,
 .bookmark-job-button.is-saved {
-    border-color: rgba(81, 72, 229, .35);
+    border-color: rgba(22, 61, 53, .35);
     background: var(--accent);
     color: var(--primary);
 }
@@ -644,8 +689,8 @@ body > main select:focus {
 }
 
 .coverage-cell.coverage-medium {
-    border-color: rgba(81, 72, 229, .25);
-    background: rgba(81, 72, 229, .1);
+    border-color: rgba(22, 61, 53, .25);
+    background: rgba(22, 61, 53, .1);
 }
 
 .coverage-cell.coverage-high {
@@ -715,7 +760,7 @@ body > main select:focus {
 }
 
 .compare-candidate-btn[aria-pressed="true"] {
-    border-color: rgba(81, 72, 229, .4);
+    border-color: rgba(22, 61, 53, .4);
     background: var(--accent);
     color: var(--primary);
 }
@@ -800,7 +845,7 @@ body > main .bar-track {
 
 body > main .bar-fill {
     border-radius: 99px;
-    background: linear-gradient(90deg, #5148e5, #39c7b1);
+    background: var(--primary);
 }
 
 body > main .candidate-card {
@@ -859,10 +904,64 @@ body > main .candidate-card {
     color: var(--text-muted);
 }
 
+/* Reserve the toolbar before the asynchronous demo status arrives. */
+.auth-tools {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    width: 100%;
+    padding: 10px clamp(12px, 3vw, 32px);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-card);
+}
+.auth-tools .auth-theme-toggle {
+    position: static;
+    box-shadow: none;
+}
+.auth-tools .sf-demo {
+    margin-right: auto;
+    padding: 0;
+    color: var(--text-muted);
+    background: transparent;
+    font-size: 13px;
+    text-align: left;
+    line-height: 1.45;
+}
+.login-page .form-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    margin-bottom: 22px;
+}
+.login-page .form-header button { justify-self: start; min-width: 32px; }
+.login-page .form-header .role-badge { justify-self: end; }
+.login-page .role-btn { display: flex; flex-direction: column; align-items: center; }
+@media (max-width: 500px) {
+    .login-page :is(.role-selection, .hiring-mode-selection, .auth-form) { padding: 22px 16px; }
+    .login-page .role-btn { padding: 14px; }
+    .login-page .form-header { gap: 4px; }
+    .login-page .form-header h2 { font-size: 19px; }
+    .login-page .form-header .role-badge { padding: 4px 6px; font-size: 11px; }
+    .auth-tools .sf-demo { font-size: 12px; }
+}
+#loginForm #hiringOpen {
+    width: 100%;
+    margin-top: 12px;
+    justify-content: center;
+    color: var(--primary);
+    background: var(--accent);
+    border-color: var(--border);
+}
+
+#loginForm #hiringOpen:hover {
+    border-color: var(--primary);
+}
+
 .role-action-btn,
 .submit-btn {
     border-radius: 10px;
-    background: linear-gradient(115deg, #5148e5, #7465ed);
+    background: var(--primary);
+    color: var(--on-primary);
 }
 
 .form-group input {
@@ -874,7 +973,7 @@ body > main .candidate-card {
 
 .form-group input:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(113, 103, 248, .15);
+    box-shadow: 0 0 0 3px rgba(181, 138, 83, .15);
 }
 
 .form-header .role-badge {
@@ -1116,7 +1215,8 @@ body > main .candidate-card {
     padding: 0 20px;
     border: 0;
     border-radius: 11px;
-    background: linear-gradient(115deg, #5148e5, #7465ed);
+    background: var(--primary);
+    color: var(--on-primary);
     box-shadow: 0 9px 20px rgba(81, 72, 229, .2);
     color: #fff;
     font-size: 13px;

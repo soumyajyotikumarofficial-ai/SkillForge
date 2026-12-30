@@ -406,41 +406,17 @@ public class RecruiterProjectController : ControllerBase
             && s.TeamRole == request.TeamRole);
         if (shortlist == null) return BadRequest(new { error = "Run candidate matching before selecting a candidate." });
 
+        if (shortlist.IsSelected) return Conflict();
         shortlist.IsSelected = true;
         shortlist.ContactRevealed = true;
-
-        var recruiter = await _dbContext.Recruiters.FindAsync(recruiterId.Value);
-        var emailSent = await _emailService.SendShortlistEmailAsync(new ShortlistEmailModel
+        if (candidate.CredentialId is int recipient)
         {
-            CandidateEmail = candidate.Email,
-            CandidateName = candidate.Name,
-            RoleTitle = shortlist.TeamRole,
-            CompanyName = projectRequest.CompanyName,
-            ProjectDescription = projectRequest.ProjectDescription,
-            ProjectDeadline = projectRequest.ProjectDeadline,
-            TechStack = projectRequest.TechStack,
-            WorkModes = projectRequest.WorkModes,
-            Locations = projectRequest.Locations,
-            Compensation = projectRequest.SalaryRange,
-            RecruiterName = recruiter?.FullName ?? "The hiring team"
-        });
-
-        if (emailSent) shortlist.EmailSentAt = DateTime.UtcNow;
-        _dbContext.EmailAuditLogs.Add(new EmailAuditLog
-        {
-            RecruiterId = recruiter?.Id ?? recruiterId.Value,
-            CandidateId = candidateId,
-            ProjectHiringRequestId = projectRequest.Id,
-            WorkflowType = HiringWorkflowType.Project,
-            RecipientEmail = candidate.Email,
-            RecipientName = candidate.FullName,
-            CompanyName = projectRequest.CompanyName,
-            Position = shortlist.TeamRole,
-            Subject = $"Project opportunity: {shortlist.TeamRole} at {projectRequest.CompanyName}",
-            SendSuccessful = emailSent,
-            SentAt = DateTime.UtcNow,
-            ErrorMessage = emailSent ? null : "Email delivery was not available or failed."
-        });
+            var key = $"match/{shortlist.Id}";
+            _dbContext.Notices.Add(new RecruitmentNotice {
+                Id=key, RecipientId=recipient, RecruiterId=recruiterId.Value, Title="Shortlisted",
+                Details=$"{shortlist.TeamRole} - Project through {projectRequest.ProjectDeadline:d}\n{projectRequest.ProjectDescription}\nTechnology: {projectRequest.TechStack}\nExperience: {projectRequest.YearsOfExperience}\n{projectRequest.Locations} - {projectRequest.WorkModes}"
+            });
+        }
         await _dbContext.SaveChangesAsync();
 
         return Ok(new CandidateSelectionResponseDto
@@ -449,7 +425,7 @@ public class RecruiterProjectController : ControllerBase
             Name = candidate.Name,
             Email = candidate.Email,
             Phone = candidate.Phone,
-            EmailSent = emailSent
+            EmailSent = false
         });
     }
 

@@ -16,6 +16,9 @@ namespace SkillForge.API.Services;
 /// </summary>
 public class ApifyJobResult
 {
+    public string Source { get; set; } = "Indeed";
+    public string ExternalId { get; set; } = "";
+    public DateTime SyncedAt { get; set; } = DateTime.UtcNow;
     public string Title { get; set; } = "";
     public string CompanyName { get; set; } = "";
     public string Location { get; set; } = "";
@@ -51,13 +54,53 @@ public class ApifyJobService
     /// returns the resulting dataset items mapped into normalized <see cref="ApifyJobResult"/> records.
     /// Returns an empty list (never null) if configuration is missing or the run fails.
     /// </summary>
-    public async Task<List<ApifyJobResult>> FetchJobsAsync(string searchQuery, string location = "United States", string country = "US", int maxItems = 25)
+    private static readonly Microsoft.Extensions.Caching.Memory.MemoryCache Cache = new(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions { SizeLimit=100 });
+    private static readonly SemaphoreSlim[] Gates=Enumerable.Range(0,8).Select(_=>new SemaphoreSlim(1)).ToArray();
+
+    public async Task<List<ApifyJobResult>> FetchJobsAsync(string searchQuery,string location="United States",string country="US",int maxItems=25,bool linkedIn=false)
+    {
+        maxItems=Math.Clamp(maxItems,1,Math.Clamp(_config.GetValue("Apify:Limit",50),1,100));
+        var key=(searchQuery.Trim().ToLowerInvariant(),location.ToLowerInvariant(),country,maxItems,linkedIn);
+        var gate=Gates[key.GetHashCode() & 7];
+        await gate.WaitAsync();
+        try {
+            if (Cache.TryGetValue(key,out var hit)) return new((List<ApifyJobResult>)hit!);
+            var jobs=await Run(searchQuery,location,country,maxItems,linkedIn);
+            using var entry=Cache.CreateEntry(key);
+            entry.Size=1;
+            entry.AbsoluteExpirationRelativeToNow=TimeSpan.FromMinutes(jobs.Count==0?2:Math.Clamp(_config.GetValue("Apify:CacheMinutes",30),1,1440));
+            entry.Value=jobs;
+            return new(jobs);
+        } finally { gate.Release(); }
+    }
+
+    private async Task<List<ApifyJobResult>> Run(string searchQuery, string location = "United States", string country = "US", int maxItems = 25,bool linkedIn=false)
     {
         var discoveredJobs = new List<ApifyJobResult>();
 
-        if (_config.GetValue<bool>("Demo:Enabled") || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing") return discoveredJobs;
+        if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing")
+        {
+            var fixture=_config[linkedIn?"Fixtures:LinkedIn":"Fixtures:Indeed"];
+            if (searchQuery is "fixture" or "Engineer" && !string.IsNullOrEmpty(fixture))
+            {
+                using var doc=JsonDocument.Parse(fixture);
+                foreach (var item in doc.RootElement.EnumerateArray())
+                {
+                    var record=linkedIn?LinkedIn(item):MapDatasetItem(item);
+                    if (record != null) {
+                        record.Source+=" fixture";
+                        discoveredJobs.Add(record);
+                    }
+                }
+            }
+            return discoveredJobs;
+        }
+        if (_config.GetValue<bool>("Demo:Enabled")) return discoveredJobs;
         var apiToken = _config["Apify:ApiToken"];
-        var actorId = _config["Apify:ActorId"] ?? "misceres~indeed-scraper";
+        var actorId = linkedIn ? (_config["APIFY_LINKEDIN_ACTOR_ID"] ?? _config["Apify:LinkedInActorId"]) : !string.IsNullOrWhiteSpace(_config["APIFY_INDEED_ACTOR_ID"]) ? _config["APIFY_INDEED_ACTOR_ID"] : _config["Apify:ActorId"] ?? "misceres~indeed-scraper";
+        if (string.IsNullOrWhiteSpace(actorId)) return discoveredJobs;
+        if (linkedIn) maxItems=Math.Min(maxItems,Math.Clamp(_config.GetValue("Apify:LinkedInLimit",10),1,50));
+        actorId=actorId.Trim().Replace('/','~');
         var baseUrl = _config["Apify:BaseUrl"] ?? "https://api.apify.com/v2";
 
         if (string.IsNullOrWhiteSpace(apiToken))
@@ -71,6 +114,7 @@ public class ApifyJobService
             _logger.LogInformation("🔄 [APIFY] Initializing live synchronization process for query: '{Query}' in '{Location}, {Country}'", searchQuery, location, country);
 
             var client = _httpFactory.CreateClient();
+            client.Timeout=TimeSpan.FromSeconds(Math.Clamp(_config.GetValue("Apify:TimeoutSeconds",65),5,120));
             client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",apiToken);
             var requestUrl = $"{baseUrl}/acts/{actorId}/run-sync-get-dataset-items";
 
@@ -94,7 +138,8 @@ public class ApifyJobService
                 followApplyRedirects = true
             };
 
-            var json = JsonSerializer.Serialize(inputPayload);
+            if (!requestUrl.Contains('?')) requestUrl += $"?maxItems={maxItems}&limit={maxItems}";
+            var json = linkedIn ? JsonSerializer.Serialize(new { keywords=searchQuery, location, limitPerSource=maxItems, scrapeCompany=false, splitByLocation=false }) : JsonSerializer.Serialize(inputPayload);
             _logger.LogInformation("🌐 [APIFY] Dispatching actor run '{Actor}' for query '{Query}'", actorId, searchQuery);
 
             var response = await client.PostAsync(requestUrl, new StringContent(json, Encoding.UTF8, "application/json"));
@@ -116,7 +161,9 @@ public class ApifyJobService
 
             foreach (var item in document.RootElement.EnumerateArray())
             {
-                discoveredJobs.Add(MapDatasetItem(item));
+                var job=linkedIn ? LinkedIn(item) : MapDatasetItem(item);
+                if (job != null) discoveredJobs.Add(job);
+                if (discoveredJobs.Count>=maxItems) break;
             }
 
             _logger.LogInformation("📊 [APIFY] Actor run complete. Extracted [{Count}] live jobs for query variant: '{Query}'", discoveredJobs.Count, searchQuery);
@@ -133,7 +180,29 @@ public class ApifyJobService
     /// Defensively maps a single raw Apify dataset item into a normalized job record, tolerating
     /// the differing field naming conventions used across various Apify job-scraper actors.
     /// </summary>
-    private ApifyJobResult MapDatasetItem(JsonElement item)
+    public static bool SafeLink(string? link) => Uri.TryCreate(link,UriKind.Absolute,out var u)
+        && u.Scheme=="https" && u.UserInfo.Length==0 && !u.IsLoopback && u.HostNameType==UriHostNameType.Dns
+        && u.Host.Contains('.') && !u.Host.EndsWith(".local");
+
+    public static ApifyJobResult? LinkedIn(JsonElement item)
+    {
+        var link=GetFirstString(item,"jobUrl","link","url");
+        if (!SafeLink(link)) return null;
+        var uri=new Uri(link!);
+        if (!(uri.Host=="linkedin.com" || uri.Host.EndsWith(".linkedin.com",StringComparison.Ordinal)) ||
+            !uri.AbsolutePath.StartsWith("/jobs/view/",StringComparison.Ordinal)) return null;
+        var result=MapDatasetItem(item);
+        result.Source="LinkedIn";
+        result.FinalUrl=uri.GetLeftPart(UriPartial.Path);
+        var apply=GetFirstString(item,"applyUrl");
+        result.ApplyUrl=SafeLink(apply) && !IsAggregatorUrl(apply!) ? apply! : result.FinalUrl;
+        result.Description=GetFirstString(item,"descriptionText","description") ?? "";
+        result.CompanyName=GetFirstString(item,"companyName","company") ?? result.CompanyName;
+        result.ExternalId=GetFirstString(item,"jobId","id") ?? uri.AbsolutePath.TrimEnd('/').Split('/').Last().Split('-').Last();
+        return result;
+    }
+
+    private static ApifyJobResult MapDatasetItem(JsonElement item)
     {
         string title = GetFirstString(item, "positionName", "title", "jobTitle", "job_title") ?? "Unknown Position";
         string company = GetFirstString(item, "company", "companyName", "employer_name") ?? "Unknown Company";
@@ -151,7 +220,7 @@ public class ApifyJobService
         // externalApplyLink is present (or it still resolves to an aggregator domain), ApplyUrl is left empty
         // rather than silently redirecting candidates to Indeed/LinkedIn/etc.
         string rawApplyUrl = GetFirstString(item, "externalApplyLink", "applyUrl", "job_apply_link") ?? "";
-        string applyUrl = IsAggregatorUrl(rawApplyUrl) ? "" : rawApplyUrl;
+        string applyUrl = !SafeLink(rawApplyUrl) || IsAggregatorUrl(rawApplyUrl) ? "" : rawApplyUrl;
 
         string benefits = "";
         if (TryGetArray(item, out var benefitsArray, "benefits", "job_benefits", "perks"))
@@ -164,6 +233,7 @@ public class ApifyJobService
 
         return new ApifyJobResult
         {
+            ExternalId = GetFirstString(item,"jobKey","id","jobId") ?? applyUrl,
             Title = title.Trim(),
             CompanyName = company.Trim(),
             Location = location.Trim(),

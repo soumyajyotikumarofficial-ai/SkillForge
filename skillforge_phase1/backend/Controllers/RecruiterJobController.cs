@@ -234,18 +234,14 @@ public class RecruiterJobController : ControllerBase
             s.WorkflowType == HiringWorkflowType.CompanyJob && s.CompanyJobRequestId == id && s.CandidateId == candidateId);
         if (shortlist == null) return BadRequest(new { error = "Run candidate matching before selecting a candidate." });
 
+        if (shortlist.IsSelected) return Conflict();
         shortlist.IsSelected = true;
         shortlist.ContactRevealed = true;
-
-        var emailSent = await _emailService.SendShortlistEmailAsync(new ShortlistEmailModel
+        if (candidate.CredentialId is int recipient)
         {
-            CandidateEmail = candidate.Email,
-            CandidateName = candidate.Name,
-            RoleTitle = jobRequest.RoleTitle,
-            CompanyName = jobRequest.CompanyName
-        });
-
-        if (emailSent) shortlist.EmailSentAt = DateTime.UtcNow;
+            var key = $"match/{shortlist.Id}";
+            _dbContext.Notices.Add(NoticeDelivery.ForJob(key,recipient,jobRequest,"Shortlisted"));
+        }
         await _dbContext.SaveChangesAsync();
 
         return Ok(new CandidateSelectionResponseDto
@@ -254,7 +250,7 @@ public class RecruiterJobController : ControllerBase
             Name = candidate.Name,
             Email = candidate.Email,
             Phone = candidate.Phone,
-            EmailSent = emailSent
+            EmailSent = false
         });
     }
 }

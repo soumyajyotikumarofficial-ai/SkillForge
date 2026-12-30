@@ -26,6 +26,7 @@ public class ShortlistEmailModel
 /// <summary>Sends the branded "you've been shortlisted" email once a recruiter selects a candidate.</summary>
 public interface IEmailNotificationService
 {
+    Task<bool> Deliver(string address,string title,string html,CancellationToken ct,byte[]? logo=null);
     Task<bool> SendShortlistEmailAsync(ShortlistEmailModel model);
 }
 
@@ -53,15 +54,17 @@ public class EmailNotificationService : IEmailNotificationService
             return false;
         }
 
+        return await Deliver(model.CandidateEmail,"Shortlisted",BuildHtmlBody(model),CancellationToken.None);
+    }
+
+    public async Task<bool> Deliver(string address,string title,string html,CancellationToken ct,byte[]? logo=null)
+    {
         if (_config.GetValue<bool>("Demo:Enabled") || Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Testing") return false;
         var host = (_config["Smtp:Host"] ?? _config["Email:SmtpHost"]);
         var fromAddress = (_config["Smtp:From"] ?? _config["Email:SenderEmail"]);
 
         if (string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(fromAddress))
         {
-            _logger.LogWarning(
-                "SMTP is not configured (Smtp:Host/Smtp:From missing). Skipping outbound email to {Email} for role '{Role}'.",
-                model.CandidateEmail, model.RoleTitle);
             return false;
         }
 
@@ -80,20 +83,25 @@ public class EmailNotificationService : IEmailNotificationService
 
             using var message = new MailMessage
             {
-                From = new MailAddress(fromAddress, model.CompanyName),
-                Subject = $"You've been shortlisted for {model.RoleTitle} at {model.CompanyName}",
-                Body = BuildHtmlBody(model),
+                From = new MailAddress(fromAddress, "SkillForge"),
+                Subject = "SkillForge - " + title,
+                Body = html,
                 IsBodyHtml = true
             };
-            message.To.Add(model.CandidateEmail);
-
-            await client.SendMailAsync(message);
-            _logger.LogInformation("Shortlist email sent to {Email} for role '{Role}' at '{Company}'.", model.CandidateEmail, model.RoleTitle, model.CompanyName);
+            if (logo != null)
+            {
+                var view=AlternateView.CreateAlternateViewFromString("<img width='96' alt='Company logo' src='cid:companyLogo'>"+html,
+                    System.Text.Encoding.UTF8,"text/html");
+                view.LinkedResources.Add(new LinkedResource(new MemoryStream(logo),"image/png"){ContentId="companyLogo"});
+                message.AlternateViews.Add(view);
+            }
+            message.To.Add(new MailAddress(address));
+            await client.SendMailAsync(message,ct);
             return true;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError(ex, "Failed to send shortlist email to {Email}.", model.CandidateEmail);
+            _logger.LogWarning("Notification delivery failed.");
             return false;
         }
     }

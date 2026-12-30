@@ -23,7 +23,10 @@ public static class DemoData
             new AccountCredential { Username="Demo Recruiter", Email=recruiter.Email, EmailVerified=true,
                 Role="Recruiter", RecruiterProfile=recruiter, PasswordHash=BCrypt.Net.BCrypt.HashPassword(password) },
             new AccountCredential { Username="Demo Candidate", Email=applicant.Email, EmailVerified=true,
-                Role="Candidate", CandidateProfile=applicant, PasswordHash=BCrypt.Net.BCrypt.HashPassword(password) });
+                Role="Candidate", CandidateProfile=applicant,
+                RecruiterProfile=new Recruiter { FullName="Demo Candidate", Email=applicant.Email,
+                    CompanyName="Cedar Systems", Designation="Hiring Lead", Verification="Verified" },
+                PasswordHash=BCrypt.Net.BCrypt.HashPassword(password) });
         await db.SaveChangesAsync();
         var profiles = new[] {
             ("Alex Rivera","Backend Engineer","C#, .NET, ASP.NET Core, SQL, PostgreSQL, Azure"),

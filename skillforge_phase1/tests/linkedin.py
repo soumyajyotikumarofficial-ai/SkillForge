@@ -1,16 +1,16 @@
 """Edit opt-in SF_FILM Playwright recordings. Requires Pillow and imageio-ffmpeg."""
-import json, re, subprocess as sp, tempfile
+import os, json, re, subprocess as sp, tempfile
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import imageio_ffmpeg
 
 root=Path(__file__).resolve().parents[1]
-film=root/'frontend/frontend-app/test-results/full'
+film=Path(os.getenv('SF_FILM',root/'frontend/frontend-app/test-results/full'))
 ff=imageio_ffmpeg.get_ffmpeg_exe()
 out=root/'LinkedIn'
 out.mkdir(exist_ok=True)
-navy='#091629'
-aqua='#5ce5c5'
+navy='#163D35'
+aqua='#E5BC86'
 white='#f3f8ff'
 def font(n): return ImageFont.truetype('segoeuib.ttf',n)
 def run(*args):
@@ -22,7 +22,7 @@ def title(end=False):
     d.text((105,85),'SkillForge',fill=aqua,font=font(58))
     d.text((1490,110),'PRODUCT DEMO   /   SYNTHETIC DATA',anchor='rt',fill='#a6b9d8',font=font(24))
     d.line((110,201,1490,201),fill='#324763',width=2)
-    lines=('What would you change','about hiring?') if end else ('From application','to selection')
+    lines=('What would you change','about hiring?') if end else ('Hiring and project','workforce planning')
     for i,t in enumerate(lines): d.text((100,255+i*140),t,fill=aqua if i else white,font=font(116))
     d.text((110,690),'Built with .NET, PostgreSQL and Vite' if end else 'A candidate and recruiter walkthrough',fill=white,font=font(44))
     return im
@@ -39,15 +39,21 @@ for role in ['public','candidate','recruiter','alternate']:
 
 # Each range follows a browser action and its confirmed result.
 clips=[
+ ('public','landing','landing','SKILLFORGE','Explore the hiring platform',4,1),
+
  ('public','01','01','OPEN ROLE','Explore the Backend Engineer vacancy',3,0),
+ ('candidate','signin','signin','CANDIDATE','Sign in to the candidate portal',4,1),
  ('candidate','assessment','assessment','CANDIDATE','Check resume feedback before applying',4,0),
- ('candidate','browse','02','CANDIDATE','Check the match and choose a resume',5,1),
+ ('candidate','sources','sources','SAMPLE DATA','Compare Indeed and LinkedIn test listings',5,0),
+ ('candidate','match','02','CANDIDATE','Check the match and choose a resume',5,1),
  ('candidate','02','03','CANDIDATE','Apply and share the selected resume',4,0),
  ('recruiter','04','review','RECRUITER','Move the application into review',4,0),
  ('recruiter','review','shortlist','RECRUITER','Shortlist the candidate',4,0),
  ('candidate','05','05','CANDIDATE','See the decision in Applications',3,0),
  ('recruiter','interview','selected','RECRUITER','Record the interview and selection decision',5,0),
  ('candidate','history','history','CANDIDATE','Follow the full application history',4,0),
+ ('candidate','notifications','notifications','DELIVERY','Check simulated recruitment notifications',5,0),
+ ('candidate','switched','switched','ACCOUNT','Switch roles with the same account',5,0),
  ('alternate','started','withdrawn','SECOND CANDIDATE','Withdraw a different application',4,0),
  ('recruiter','paused','published','RECRUITER','Pause a listing and reopen it',4,0),
  ('recruiter','brief','06','PROJECT PLANNING','Describe the work and delivery date',5,1),
@@ -69,7 +75,9 @@ with tempfile.TemporaryDirectory() as directory:
         t=tracks[role]
         start=max(0,t[a]-0.35)
         duration=max(1.5,t[b]+1.25-start)
-        if a==b: start=max(0,t[b]-.1); duration=1.35
+        if a==b: start=max(0,t[b]+.10); duration=1.05
+        if a=='landing': start=max(0,t[b]+.35)
+        if a=='signin': duration=.90
         bar=Image.new('RGB',(1600,100),navy)
         d=ImageDraw.Draw(bar)
         d.text((35,22),'SkillForge',font=font(36),fill=aqua)
@@ -80,10 +88,20 @@ with tempfile.TemporaryDirectory() as directory:
         bar.save(tmp/'bar.png')
         scale='scale=-2:800' if wide else 'crop=912:708:184:26,scale=-2:800'
         # Focus on the active card instead of the dimmed dashboard.
-        if a in ('01','05','history','started','paused'):
+        if a in ('01','05','history','paused'):
             scale='crop=742:422:268:170,scale=-2:800'
         elif a in ('04','review','interview'):
             scale='crop=740:380:270:0,scale=-2:800'
+        elif a=='notifications':
+            scale='crop=742:400:268:180,scale=-2:800'
+        elif a=='switched':
+            start=t['notifications']+1.42
+            duration=t['switched']+1.18-start
+            scale='crop=762:480:258:36,scale=-2:800'
+        elif a=='signin':
+            scale='crop=800:710:240:24,scale=-2:800'
+        elif a in ('sources','match','02'):
+            scale='crop=760:708:260:26,scale=-2:800'
         elif a=='brief':
             scale='crop=820:594:84:150,scale=-2:800'
         elif a=='09':
@@ -94,19 +112,22 @@ with tempfile.TemporaryDirectory() as directory:
         elif a=='plan':
             start=t[b]-0.44
             duration=1.72
-        filt=f'[0:v]setpts=(PTS-STARTPTS)*{seconds/duration:.6f},fps=25,{scale},pad=1600:900:(ow-iw)/2:100:color=0x091629,setsar=1,tpad=stop_mode=clone:stop_duration={seconds}[screen];[screen][1:v]overlay=0:0'
+        filt=f'[0:v]setpts=(PTS-STARTPTS)*{seconds/duration:.6f},fps=25,{scale},pad=1600:900:(ow-iw)/2:100:color=0x163D35,setsar=1,tpad=stop_mode=clone:stop_duration={seconds}[screen];[screen][1:v]overlay=0:0'
         parts.append(tmp/f'{i}.mp4')
-        run('-ss',round(start,3),'-t',round(duration,3),'-i',film/(role+'.webm'),'-i',tmp/'bar.png','-filter_complex',filt,'-t',seconds,*encode,parts[-1])
+        inputs=['-ss',round(start,3),'-t',round(duration,3),'-i',film/(role+'.webm')]
+        if a=='landing':
+            inputs=['-loop','1','-framerate',25,'-t',duration,'-i',film/'landing.png']
+        run(*inputs,'-i',tmp/'bar.png','-filter_complex',filt,'-t',seconds,*encode,parts[-1])
         print('Rendered',i,flush=True)
     for section,heading,lines in [
-        ('API TESTS','What happens behind the scenes?',[
+        ('API TESTS','Verified on PostgreSQL',[
             'Email verification, password reset and session revocation',
             'Recruiter approval, resume ownership and private drafts',
             'Candidate matching, vacancy expiry and hiring progress']),
-        ('LIVE CHECKS','Connected services',[
-            'Gemini analyzed a synthetic resume.',
-            'Apify returned a live job listing.',
-            'Google sign-in succeeded and the verification email arrived.'])]:
+        ('INTEGRATIONS','How this demo runs',[
+            'Local estimates stand in for live AI in this recording.',
+            'This vacancy belongs to a synthetic SkillForge recruiter.',
+            'Email delivery is simulated on an isolated database.'])]:
         card=Image.new('RGB',(1600,900),navy)
         d=ImageDraw.Draw(card)
         d.text((100,85),'SkillForge    /    '+section,font=font(34),fill=aqua)

@@ -54,6 +54,8 @@ public class RecruiterAuthController : ControllerBase
         }
 
         var normalizedEmail = AccountValidationService.NormalizeEmail(request.Email).ToLowerInvariant();
+        if (!System.Net.Mail.MailAddress.TryCreate(normalizedEmail,out var address) ||
+            address.Address!=normalizedEmail || !address.Host.Contains('.')) return BadRequest(new {error="Enter a valid email."});
         var username = AccountValidationService.NormalizeUsername(request.FullName);
 
         if (AccountValidationService.IsEmailTaken(_dbContext, normalizedEmail))
@@ -96,7 +98,6 @@ public class RecruiterAuthController : ControllerBase
             return Conflict(new { error = "An account with this email or username already exists." });
         }
 
-        _logger.LogInformation("Registered new recruiter {Email} for company {Company}", normalizedEmail, recruiter.CompanyName);
         return Ok(new { success = true, recruiterId = recruiter.Id, credentialId = credential.Id, username = credential.Username, role = "Recruiter" });
     }
 
@@ -110,65 +111,12 @@ public class RecruiterAuthController : ControllerBase
         }
 
         var normalizedIdentifier = request.Email.Trim().ToLowerInvariant();
-        var credential = _dbContext.AccountCredentials.FirstOrDefault(c =>
-            (c.Email.ToLower() == normalizedIdentifier || c.Username.ToLower() == normalizedIdentifier)
-            && c.RecruiterProfile != null);
-
-        if (credential == null || !BCrypt.Net.BCrypt.Verify(request.Password, credential.PasswordHash))
-        {
-            return Unauthorized(new { error = "Invalid email or password." });
-        }
-
-        var recruiter = _dbContext.Recruiters.FirstOrDefault(r => r.CredentialId == credential.Id);
-
-        if (recruiter == null)
-        {
-            return Unauthorized(new { error = "Recruiter profile not found. Please sign up again." });
-        }
-
-        var token = GenerateJwtToken(recruiter, credential);
-        return Ok(new
-        {
-            success = true,
-            token,
-            recruiterId = recruiter.Id,
-            fullName = recruiter.FullName,
-            username = credential.Username,
-            role = "Recruiter",
-            companyName = recruiter.CompanyName
-        });
-    }
-
-    private string GenerateJwtToken(Recruiter recruiter, AccountCredential? credential = null)
-    {
-        var jwtKey = _configuration["Jwt:Key"]
-            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
-        var jwtIssuer = _configuration["Jwt:Issuer"] ?? "SkillForge";
-        var jwtAudience = _configuration["Jwt:Audience"] ?? "SkillForgeUsers";
-
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
-
-        var claims = new[]
-        {
-            new Claim("sv", credential!.SessionVersion.ToString()),
-            new Claim(ClaimTypes.NameIdentifier, (credential?.Id ?? recruiter.CredentialId ?? 0).ToString()),
-            new Claim(ClaimTypes.Name, recruiter.FullName),
-            new Claim(ClaimTypes.Email, recruiter.Email),
-            new Claim(ClaimTypes.Role, "Recruiter"),
-            new Claim("companyName", recruiter.CompanyName),
-            new Claim("credentialId", (credential?.Id ?? recruiter.CredentialId ?? 0).ToString()),
-            new Claim("recruiterId", recruiter.Id.ToString())
-        };
-
-        var token = new JwtSecurityToken(
-            issuer: jwtIssuer,
-            audience: jwtAudience,
-            claims: claims,
-            expires: DateTime.UtcNow.AddHours(24),
-            signingCredentials: credentials
-        );
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        var account = _dbContext.AccountCredentials.Include(a => a.RecruiterProfile)
+            .Include(a => a.CandidateProfile).FirstOrDefault(a => normalizedIdentifier.Contains("@")
+                ? a.Email.ToLower() == normalizedIdentifier : a.Username.ToLower() == normalizedIdentifier);
+        if (account == null || !account.PasswordHash.StartsWith("$2") ||
+            !BCrypt.Net.BCrypt.Verify(request.Password, account.PasswordHash))
+            return Unauthorized(new { error = "Invalid credentials." });
+        return AccountController.Issue(account, "Recruiter", _configuration);
     }
 }

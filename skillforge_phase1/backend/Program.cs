@@ -61,8 +61,6 @@ if (string.IsNullOrWhiteSpace(defaultConnectionString))
 
 builder.Services.AddDbContext<SkillForgeDbContext>(options =>
     options.UseNpgsql(defaultConnectionString)
-        .ConfigureWarnings(warnings => warnings.Ignore(
-            Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning))
 );
 
 builder.Services.AddHttpClient();
@@ -89,6 +87,7 @@ builder.Services.AddScoped<RecruiterAIService>();
 builder.Services.AddScoped<ICompanyDescriptionService>(sp => sp.GetRequiredService<RecruiterAIService>());
 builder.Services.AddScoped<IProjectTeamPlannerService>(sp => sp.GetRequiredService<RecruiterAIService>());
 builder.Services.AddScoped<IRecruiterCandidateMatchingService>(sp => sp.GetRequiredService<RecruiterAIService>());
+builder.Services.AddHostedService<NoticeDelivery>();
 builder.Services.AddScoped<IEmailNotificationService, EmailNotificationService>();
 
 // ===== AUTHENTICATION MIDDLEWARE SCHEMAS =====
@@ -110,9 +109,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             {
                 var user = ctx.Principal!;
                 var db = ctx.HttpContext.RequestServices.GetRequiredService<SkillForgeDbContext>();
+                var candidate=user.IsInRole("Candidate");
+                var recruiter=user.IsInRole("Recruiter");
+                int.TryParse(user.FindFirst("recruiterId")?.Value,out var profileId);
                 if (!int.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ||
                     !int.TryParse(user.FindFirst("sv")?.Value, out var version) ||
-                    !await db.AccountCredentials.AnyAsync(a => a.Id == id && a.SessionVersion == version))
+                    !await db.AccountCredentials.AnyAsync(a => a.Id == id && a.SessionVersion == version &&
+                        ((candidate && a.CandidateProfile != null) ||
+                         (recruiter && a.RecruiterProfile != null && a.RecruiterProfile.Id==profileId))))
                     ctx.Fail("Session expired.");
             }
         };
@@ -201,7 +205,7 @@ app.UseAuthorization();
 
 // 4. Map the API endpoints to their controllers
 app.MapControllers();
-app.MapGet("/api/mode", () => new { demo });
+app.MapGet("/api/mode", () => new { demo, liveResumeAnalysis = demo && app.Configuration.GetValue<bool>("Demo:LiveResumeAnalysis") });
 
 // ===== DATABASE SEED & ASSURANCE INITIALIZATION WITH STARTUP SYNC =====
 using (var scope = app.Services.CreateScope())

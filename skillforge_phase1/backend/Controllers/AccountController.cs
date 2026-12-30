@@ -24,6 +24,10 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
     static bool Email(string address) => MailAddress.TryCreate(address, out var m) && m.Address == address && m.Host.Contains('.');
     bool Reviewer(AccountCredential a) => a.EmailVerified && config.GetSection("Reviewers").Get<int[]>()?.Contains(a.Id) == true;
 
+    [HttpGet("notifications")]
+    public async Task<IActionResult> Notifications() => Ok(await db.Notices.Where(n=>n.RecipientId==Id)
+        .OrderByDescending(n=>n.Created).Take(20).Select(n=>new {n.Title,n.State,n.Created}).ToListAsync());
+
     [HttpGet]
     public async Task<IActionResult> Me()
     {
@@ -32,7 +36,7 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         return Ok(new { a.Email, a.EmailVerified, linked = a.GoogleSubject != null, reviewer = Reviewer(a),
             candidateId = a.CandidateProfile?.CandidateId, recruiterId = r?.Id, fullName = r?.FullName,
             company = r?.CompanyName, designation = r?.Designation, website = r?.Website,
-            corporateEmail = r?.CorporateEmail, verification = r?.Verification,
+            contact=r?.Contact,hiringPreferences=r?.HiringPreferences,corporateEmail = r?.CorporateEmail, verification = r?.Verification,
             discoverable = a.CandidateProfile?.Discoverable, onboarded = a.CandidateProfile?.ActiveResumeId != null });
     }
 
@@ -47,32 +51,71 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         return Ok();
     }
 
-    public record Profile(string FullName, string Company, string Designation, string Website, string CorporateEmail);
+    public record Profile(string FullName, string Company, string Designation, string? Website, string? CorporateEmail, string? Contact, string? HiringPreferences);
     [HttpPut("recruiter")]
     public async Task<IActionResult> ProfileUpdate(Profile input)
     {
         var a = await Accounts.SingleAsync(x => x.Id == Id);
-        var mail = input.CorporateEmail.Trim().ToLowerInvariant();
-        if (!a.EmailVerified || !Email(mail) || mail == a.Email.ToLowerInvariant() ||
-            !Uri.TryCreate(input.Website, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
-            string.IsNullOrWhiteSpace(uri.Host) || uri.UserInfo.Length != 0 ||
-            new[]{input.FullName,input.Company,input.Designation}.Any(string.IsNullOrWhiteSpace))
-            return BadRequest(new { error = "Verify your personal email and enter all fields, a distinct corporate address and HTTPS website." });
+        var mail = (input.CorporateEmail ?? "").Trim().ToLowerInvariant();
+        var site = input.Website?.Trim() ?? "";
+        if (site.Length > 0) {
+            if (!Uri.TryCreate(site, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length != 0)
+                return BadRequest(new {error="Use an HTTPS company website."});
+            site = uri.GetLeftPart(UriPartial.Authority);
+        }
+        if (!a.EmailVerified || mail.Length > 0 && !Email(mail) ||
+            new[]{input.FullName,input.Company,input.Designation}.Any(string.IsNullOrWhiteSpace) ||
+            new[]{input.FullName,input.Company,input.Designation,mail,site,input.Contact,input.HiringPreferences}.Any(x=>x?.Length>500))
+            return BadRequest(new {error="Verify account email and check your profile details."});
         if (a.RecruiterProfile is { } prior && await db.CompanyJobRequests.AnyAsync(j => j.RecruiterId == prior.Id && j.State != "Draft") &&
-            (prior.CompanyName != input.Company.Trim() || prior.Website != uri.GetLeftPart(UriPartial.Authority)))
+            (prior.CompanyName != input.Company.Trim() || prior.Website != site))
             return BadRequest(new {error="An employer with published job history cannot switch organizations."});
         var r = a.RecruiterProfile ??= new Recruiter { Email = a.Email };
+        if (r.CompanyName != input.Company.Trim()) r.ApprovedLogo = null;
         r.FullName = input.FullName.Trim();
         r.CompanyName = input.Company.Trim();
         r.Designation = input.Designation.Trim();
-        r.Website = uri.GetLeftPart(UriPartial.Authority);
+        r.Website = site;
         r.CorporateEmail = mail;
-        r.Verification = "Unverified";
+        r.Contact = input.Contact?.Trim();
+        r.HiringPreferences = input.HiringPreferences?.Trim();
+        r.Verification = "Review:" + Guid.NewGuid().ToString("N");
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Challenges.Where(c => c.CredentialId == Id && c.Purpose == "corporate").ExecuteDeleteAsync();
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return Ok();
+    }
+
+    [HttpPut("logo"), Authorize(Policy="Verified"), RequestSizeLimit(150000)]
+    public async Task<IActionResult> Logo(IFormFile file)
+    {
+        if (file.Length is < 57 or > 131072 || file.ContentType!="image/png") return BadRequest();
+        using var stream=new MemoryStream();
+        await file.CopyToAsync(stream);
+        var png=stream.ToArray();
+        if (!ValidLogo(png)) return BadRequest(new {error="Choose a PNG up to 512 x 512 and 128 KB."});
+        var changed=await db.Recruiters.Where(r=>r.CredentialId==Id && r.Verification=="Verified")
+            .ExecuteUpdateAsync(u=>u.SetProperty(r=>r.ApprovedLogo,png));
+        return changed==1 ? Ok() : Forbid();
+    }
+
+    static bool ValidLogo(ReadOnlySpan<byte> png)
+    {
+        if (!png.StartsWith(new byte[]{137,80,78,71,13,10,26,10}) || !png[12..16].SequenceEqual("IHDR"u8)) return false;
+        static int Number(ReadOnlySpan<byte> value) => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(value);
+        if (Number(png[8..])!=13 || Number(png[16..]) is <1 or >512 || Number(png[20..]) is <1 or >512) return false;
+        var data=false;
+        for (var offset=8; offset<=png.Length-12;)
+        {
+            var size=Number(png[offset..]);
+            if (size<0 || size>png.Length-offset-12) return false;
+            var kind=png.Slice(offset+4,4);
+            offset+=size+12;
+            if (kind.SequenceEqual("IDAT"u8) && size>0) data=true;
+            if (kind.SequenceEqual("IEND"u8)) return data && size==0 && offset==png.Length;
+        }
+        return false;
     }
 
     [HttpGet("reviews")]
@@ -109,10 +152,15 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         return Session(a, role);
     }
 
-    IActionResult Session(AccountCredential a, string role)
+    IActionResult Session(AccountCredential a, string role) => Issue(a, role, config);
+
+    internal static IActionResult Issue(AccountCredential a, string role, IConfiguration config)
     {
-        if (role == "Candidate" ? a.CandidateProfile == null : role != "Recruiter" || a.RecruiterProfile == null)
-            return BadRequest(new { error = "Complete your role profile first." });
+        if (role is not ("Candidate" or "Recruiter")) return new BadRequestResult();
+        var requested = role;
+        if (role == "Candidate" && a.CandidateProfile == null) role = "Recruiter";
+        if (role == "Recruiter" && a.RecruiterProfile == null) role = "Candidate";
+        if (role == "Candidate" && a.CandidateProfile == null) return new ForbidResult();
         var r = role == "Recruiter" ? a.RecruiterProfile : null;
         var claims = new List<Claim> {
             new(ClaimTypes.NameIdentifier,a.Id.ToString()), new(ClaimTypes.Name,a.Username),
@@ -122,7 +170,7 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         var jwt = new JwtSecurityToken(config["Jwt:Issuer"] ?? "SkillForge",config["Jwt:Audience"] ?? "SkillForgeUsers",
             claims, expires:DateTime.UtcNow.AddHours(2), signingCredentials:new SigningCredentials(
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)),SecurityAlgorithms.HmacSha256));
-        return Ok(new {token = new JwtSecurityTokenHandler().WriteToken(jwt),role,a.Username,companyName=r?.CompanyName});
+        return new OkObjectResult(new {success=true,userId=a.Id,recruiterId=r?.Id,fullName=r?.FullName,onboarding=requested!=role?requested:null,token = new JwtSecurityTokenHandler().WriteToken(jwt),role,a.Username,companyName=r?.CompanyName});
     }
 
     public record RequestMail(string? Email);
@@ -246,7 +294,6 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         {
             if (await db.AccountCredentials.AnyAsync(x => x.Email.ToLower() == email))
                 return Conflict(new { error = "Sign in with your password and link Google in Account." });
-            if (input.Role != "Candidate") return BadRequest(new {error="Start as a candidate, then add your recruiter profile."});
             var name = principal.FindFirstValue("name") ?? email.Split('@')[0];
             a = new AccountCredential { GoogleSubject = sub, Email = email, EmailVerified = true,
                 Username = "sf_" + Guid.NewGuid().ToString("N")[..12], PasswordHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString("N")),
