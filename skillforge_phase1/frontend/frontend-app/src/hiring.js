@@ -5,6 +5,7 @@ let demoMode=false
 const page = location.pathname.split('/').pop()
 const recruiter = page === 'recruiter-dashboard.html'
 const candidate = page === 'candidate-dashboard.html'
+const setup = candidate && location.hash==='#recruiter-setup'
 const login = page === 'login.html'
 const dialog = document.createElement('dialog')
 dialog.id = 'sf-hiring'
@@ -88,20 +89,21 @@ function session(data) {
   localStorage.setItem('role',role)
   localStorage.setItem('username',data.username)
   localStorage.setItem('companyName',data.companyName||'')
-  location.assign(role+'-dashboard.html'+(data.onboarding?'#account':''))
+  location.assign(role+'-dashboard.html'+(data.onboarding==='Recruiter'?'#recruiter-setup':data.onboarding?'#account':''))
 }
-async function google(link) {
+async function google(link,host) {
   const {clientId}=await api('account/google')
-  if(!clientId) { note(body,'Google sign-in is not configured on this server.');return }
+  if(!clientId) { note(host||body,'Google sign-in is not configured on this server.');return }
   if(!window.google) await new Promise((resolve,reject)=>{
     const script=document.createElement('script')
     script.src='https://accounts.google.com/gsi/client'
     script.onload=resolve
+    setTimeout(()=>reject(Error('Google could not load. Check your browser settings and retry.')),15000)
     script.onerror=()=>reject(Error('Google sign-in could not load.'))
     document.head.append(script)
   })
-  const box=card(link?'Link your verified Google account':'Google sign-in')
-  const role=link?null:field(box,'role','Portal',['Candidate','Recruiter'])
+  const box=host||card(link?'Link your verified Google account':'Google sign-in')
+  const role=link?null:field(box,'role','Portal',['Candidate','Recruiter'],typeof selectedRole!=='undefined' && selectedRole==='recruiter'?'Recruiter':'Candidate')
   window.google.accounts.id.initialize({client_id:clientId,callback:({credential})=>perform(async()=>{
     const result=await api('account/google',{credential,role:role?.value||'Candidate',link})
     if(link) await show(account)
@@ -130,14 +132,20 @@ function verification(kind,title) {
 async function account() {
   const a=await api('account')
   if(recruiter && a.company) { localStorage.companyName=a.company; document.getElementById("jobCompanyName").value=a.company }
-  const box=card(a.email)
-  note(box,[a.candidateId && 'SF-C-'+String(a.candidateId).padStart(5,'0'),
+  if(setup && a.recruiterId) return session(await api('account/switch/Recruiter',{}))
+  const box=card(setup?'Set up your recruiter profile':a.email)
+  if(setup) {
+    note(box,a.email)
+    note(box,'This login has a candidate profile only. '+(a.emailVerified?'Enter your company details below.':'Verify your email first, then add your company details.'))
+  }
+  note(box,[!setup && a.candidateId && 'SF-C-'+String(a.candidateId).padStart(5,'0'),
     a.recruiterId && 'SF-R-'+String(a.recruiterId).padStart(5,'0'),
     a.emailVerified?'Personal email verified':'Personal email not verified'].filter(Boolean).join(' · '))
   if(!a.emailVerified) {
     if(!a.linked && /@gmail\.com$/i.test(a.email)) {
       note(box,'Use the same Gmail address to verify your email and link Google sign-in.')
-      button(row(box),'Verify and link Google',()=>google(true))
+      await google(true,box)
+      return
     }
     verification('personal','Verify personal email')
     return
@@ -147,10 +155,10 @@ async function account() {
     const role=recruiter?'Candidate':'Recruiter'
     button(actions,'Switch to '+role,async()=>session(await api('account/switch/'+role,{})))
   }
-  if(candidate && a.onboarded) button(actions,a.discoverable?'Stop recruiter discovery':'Allow verified recruiters to find and contact me',
+  if(!setup && candidate && a.onboarded) button(actions,a.discoverable?'Stop recruiter discovery':'Allow verified recruiters to find and contact me',
     async()=>{await api('account/discovery?enabled='+!a.discoverable,{},'PUT');await show(account)})
   if(!a.linked) button(actions,'Link Google',()=>google(true))
-  if(a.reviewer) {
+  if(!setup && a.reviewer) {
     for(const review of await api('account/reviews')) {
       const item=card('Review hiring authority · '+review.companyName)
       note(item,[review.fullName,review.designation,review.website,review.corporateEmail].join(' · '))
@@ -183,6 +191,7 @@ async function account() {
   submit(form,'Submit for authority review',async data=>{
     if((review||a.verification==='Verified') && !confirm('Editing this profile requires a new authority review. Continue?')) return
     await api('account/recruiter',data,'PUT')
+    if(setup) return session(await api('account/switch/Recruiter',{}))
     await show(account)
   })
 }
@@ -220,23 +229,30 @@ async function assessments() {
     })
   }
 }
+const applicationNumber = id => 'SF-APP-'+String(id).padStart(6,'0')
 let source='SkillForge', searchTerm='', resultPage=1
 async function vacancies() {
   if(candidate) {
     const panel=card('Find jobs')
     const filters=row(panel)
     const choice=field(filters,'source','Source',['All','SkillForge','Indeed','LinkedIn','Live','Demo'],source)
-    const term=field(filters,'query','Role or skill','search',searchTerm,false)
+    const roleInput=document.getElementById('prefRoleAspiration')
+    const cityInput=document.getElementById('prefLocation1')
+    const term=field(filters,'query','Role or skill','search',roleInput.value,false)
+    const city=field(filters,'city','City','search',cityInput.value,false)
+    city.setAttribute('list','cityOptions')
     button(filters,'Search',async()=>{
       source=choice.value
-      searchTerm=term.value.trim()
+      searchTerm=roleInput.value=term.value.trim()
+      cityInput.value=city.value.trim()
+      roleInput.dispatchEvent(new Event('change',{bubbles:true}))
       resultPage=1
       await show(vacancies)
     })
     if(source!=='SkillForge') {
       if(!searchTerm) note(panel,'Enter a role or skill to search external and saved listings.')
       else {
-        const params=new URLSearchParams({keyword:searchTerm,source,page:resultPage,pageSize:10})
+        const params=new URLSearchParams({keyword:searchTerm,location:cityInput.value||'Remote',country:document.getElementById('prefCountry').value,source,page:resultPage,pageSize:10})
         const data=await api('JobSearch/search?'+params)
         if(!data.scrapedJobs.length) note(panel,'No results from available providers. Try another source or check SkillForge vacancies.')
         for(const job of data.scrapedJobs) {
@@ -279,7 +295,9 @@ async function vacancies() {
     jobs=results.map(result=>{insights.set(result.job.id,result);return result.job})
   }
   if(candidate && searchTerm) jobs=jobs.filter(j=>[j.roleTitle,j.companyName,j.requiredSkills].join(' ').toLowerCase().includes(searchTerm.toLowerCase()))
-  if(!jobs.length) note(body,'No published SkillForge vacancies right now.')
+  const cityFilter=candidate?document.getElementById('prefLocation1').value.trim().toLowerCase():''
+  if(cityFilter) jobs=jobs.filter(j=>[j.locations,j.workModes].join(' ').toLowerCase().includes(cityFilter))
+  if(!jobs.length) note(body,'No vacancies match these filters. Try a different city or role.')
   for(const job of jobs) {
     const box=describe(job)
     note(box,'SkillForge - Internal vacancy')
@@ -289,14 +307,15 @@ async function vacancies() {
     if(!candidate) {
       const link=el(box,'a','Sign in to apply')
       link.href='./login.html'
-    } else if(applied.some(a=>a.jobId===job.id)) note(box,'See Applications for your status.')
+    } else if(applied.some(a=>a.jobId===job.id)) note(box,applicationNumber(applied.find(a=>a.jobId===job.id).id)+' - See Applications for status.')
     else if(!versions.length) note(box,'Upload your first résumé before applying.')
     else {
       const select=field(box,'version','Share this résumé with '+job.companyName,[])
       for(const v of versions) select.add(new Option(v.fileName,v.resumeId,false,v.isActive))
       button(row(box),'Apply and share résumé',async()=>{
-        await api('hiring/apply/'+job.id+'?resumeId='+select.value+(sessionStorage.getItem('sf-notice')?'&notice='+encodeURIComponent(sessionStorage.getItem('sf-notice')):''),{})
+        const submitted=await api('hiring/apply/'+job.id+'?resumeId='+select.value+(sessionStorage.getItem('sf-notice')?'&notice='+encodeURIComponent(sessionStorage.getItem('sf-notice')):''),{})
         await show(applications)
+        return 'Application submitted - '+applicationNumber(submitted.id)
       })
     }
   }
@@ -316,6 +335,7 @@ async function applications(jobId) {
   if(!records.length) note(body,'No applications yet.')
   for(const a of records) {
     const box=card(a.roleTitle+' · '+a.status)
+    el(box,'strong',applicationNumber(a.id))
     note(box,a.companyName+' · Candidate '+a.candidateId+' · '+a.fileName+' · Version '+a.resumeVersionId)
     if(a.matchScore!=null) note(box,'Required skills matched: '+a.matchScore+'%')
     note(box,a.history.map(e=>new Date(e.at).toLocaleString()+'  '+e.status).join('\n'))
@@ -406,7 +426,15 @@ async function notifications(){
   if(!items.length) note(body,'Application and selection updates will appear here.')
   for(const item of items) note(card(item.title),new Date(item.created).toLocaleString()+' - Email: '+item.state)
 }
-const screens=candidate?[['Applications',applications],['Open jobs',vacancies],['Résumés',assessments],['Account',account],['Notifications',notifications]]:
+if(setup) {
+  document.querySelector('.dashboard-container').hidden=true
+  document.querySelector('nav')?.setAttribute('hidden','')
+  dialog.addEventListener('close',()=>{
+    for(const key of ['token','role','username','companyName']) localStorage.removeItem(key)
+    location.replace('./login.html')
+  })
+}
+const screens=setup?[['Recruiter setup',account],['Back to sign in',()=>dialog.close()]]:candidate?[['Applications',applications],['Open jobs',vacancies],['Résumés',assessments],['Account',account],['Notifications',notifications]]:
   recruiter?[['Vacancies',manage],['Account',account],['Notifications',notifications]]:
   login?[['Google',()=>google(false)],['Reset password',()=>verification('reset','Password reset')]]:[['Open jobs',vacancies]]
 const navigation=screens.map(([title,fn])=>[button(tabs,title,()=>show(fn)),fn])
@@ -428,7 +456,7 @@ api('mode').then(info=>{
 }).catch(()=>{})
 if(recruiter && /^#(hiring|job-\d+)$/.test(location.hash)) document.getElementById('hiringOpen').click()
 
-if ((candidate || recruiter) && location.hash==='#account') {
+if (setup || ((candidate || recruiter) && location.hash==='#account')) {
   dialog.showModal()
   perform(()=>show(account))
 }

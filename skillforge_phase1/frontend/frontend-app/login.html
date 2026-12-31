@@ -788,7 +788,7 @@
                     if (data.onboarding) {
                         const role=data.role.toLowerCase()
                         Object.assign(localStorage,{token:data.token,role,username:data.username,companyName:data.companyName||''})
-                        location.assign(role+'-dashboard.html#account')
+                        location.assign(role+'-dashboard.html'+(data.onboarding==='Recruiter'?'#recruiter-setup':'#account'))
                         return
                     }
                     localStorage.setItem('token', data.token);

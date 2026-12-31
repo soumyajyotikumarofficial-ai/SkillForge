@@ -836,6 +836,14 @@
             .live-search-button { width: 100%; }
             .live-search-header { align-items: flex-start; }
         }
+        .job-finder {margin-bottom:24px}
+        .job-fields {display:grid; grid-template-columns:1.3fr 1fr 1fr auto; gap:14px; align-items:end}
+        .job-fields label {display:grid; gap:7px; min-width:0; font-size:14px; font-weight:600}
+        .job-fields .pref-input {min-width:0; height:46px; box-sizing:border-box; font-weight:400}
+        .job-fields button {height:46px}
+        .job-finder summary {cursor:pointer; font-weight:600; font-size:14px; margin:16px 0}
+        @media(max-width:880px){.job-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+        @media(max-width:540px){.job-fields{grid-template-columns:minmax(0,1fr)}}
     </style>
     <link rel="stylesheet" href="./src/brand.css">
     <script type="module" src="./src/theme.js"></script>
@@ -854,8 +862,46 @@
     <div class="dashboard-container">
         <div class="welcome-card">
             <h2>Welcome back, <span id="welcomeName">User</span></h2>
-            <p>Upload your resume below to run real-time contextual validation against parsing data criteria.</p>
+            <p>Search live jobs or upload your resume for tailored recommendations.</p>
         </div>
+
+        <section class="panel job-finder" aria-labelledby="liveSearchTitle">
+            <h3 id="liveSearchTitle">Find your next role</h3>
+            <form id="liveSearchForm">
+                <div class="job-fields">
+                    <label>Role or skill<input class="pref-input" type="search" id="prefRoleAspiration" placeholder="Software engineer" required></label>
+                    <label>City<input class="pref-input" type="search" id="prefLocation1" list="cityOptions" placeholder="City or remote" autocomplete="off"></label>
+                    <label>Country<select class="pref-input" id="prefCountry"></select></label>
+                    <button id="liveSearchButton" class="live-search-button" type="submit">
+                        <span class="button-label">Search jobs</span>
+                        <span id="liveSearchSpinner" class="spinner" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <datalist id="cityOptions"></datalist>
+                <details>
+                    <summary>More preferences for recommendations</summary>
+                    <div class="job-fields">
+                        <label>Work mode<select id="prefWorkMode" class="pref-input">
+                            <option value="">Any</option><option value="WFH">Remote</option>
+                            <option value="Hybrid">Hybrid</option><option value="WFO">On-site</option>
+                        </select></label>
+                        <label>Second city<input id="prefLocation2" class="pref-input" list="cityOptions" placeholder="Optional"></label>
+                        <label>Third city<input id="prefLocation3" class="pref-input" list="cityOptions" placeholder="Optional"></label>
+                    </div>
+                </details>
+            </form>
+                    <p id="liveSearchStatus" class="search-status" aria-live="polite">Search live listings by role and city, or leave the city blank for remote jobs.</p>
+                    <div class="search-tabs" role="tablist" aria-label="Opportunity source">
+                        <button class="search-tab" id="liveJobsTab" type="button" role="tab" aria-selected="true" aria-controls="liveJobsPanel">Live jobs <span id="liveJobsCount">0</span></button>
+                        <button class="search-tab" id="careersTab" type="button" role="tab" aria-selected="false" aria-controls="careersPanel">Company careers <span id="careersCount">0</span></button>
+                    </div>
+                    <div id="liveJobsPanel" role="tabpanel" aria-labelledby="liveJobsTab">
+                        <div id="liveJobsResults" class="live-results"><div class="live-empty">Search to see fresh job listings.</div></div>
+                    </div>
+                    <div id="careersPanel" role="tabpanel" aria-labelledby="careersTab" hidden>
+                        <div id="careerPagesResults" class="career-grid"><div class="live-empty">Search to browse company career sites.</div></div>
+                    </div>
+                </section>
 
         <div class="content-grid">
             <div class="panel">
@@ -887,41 +933,6 @@
                     You already have 2 saved resumes (the maximum). Delete one above before uploading a new one.
                 </div>
 
-                <h3 style="margin-top: 24px;">Job Search Preferences</h3>
-
-                <div class="pref-group">
-                    <label for="prefWorkMode">Work Mode Filter</label>
-                    <select id="prefWorkMode" class="pref-input" onchange="handleJobPreferencesChange()">
-                        <option value="">Any</option>
-                        <option value="WFH">WFH</option>
-                        <option value="Hybrid">Hybrid</option>
-                        <option value="WFO">WFO</option>
-                    </select>
-                </div>
-
-                <div class="pref-group">
-                    <label for="prefCountry">Country</label>
-                    <select id="prefCountry" class="pref-input" onchange="handleJobPreferencesChange()"></select>
-                </div>
-
-                <div class="pref-group">
-                    <label>Preferred Locations / States (up to 3)</label>
-                    <div class="pref-locations-row">
-                        <input type="text" id="prefLocation1" class="pref-input" list="countryStatesList"
-                            placeholder="Location 1" autocomplete="off" onblur="handleJobPreferencesChange()">
-                        <input type="text" id="prefLocation2" class="pref-input" list="countryStatesList"
-                            placeholder="Location 2" autocomplete="off" onblur="handleJobPreferencesChange()">
-                        <input type="text" id="prefLocation3" class="pref-input" list="countryStatesList"
-                            placeholder="Location 3" autocomplete="off" onblur="handleJobPreferencesChange()">
-                    </div>
-                    <datalist id="countryStatesList"></datalist>
-                </div>
-
-                <div class="pref-group">
-                    <label for="prefRoleAspiration">Target Role Aspiration (optional)</label>
-                    <input type="text" id="prefRoleAspiration" class="pref-input"
-                        placeholder="Leave blank to match on skills only" onblur="handleJobPreferencesChange()">
-                </div>
             </div>
 
 
@@ -985,33 +996,7 @@
                     </div>
                 </div>
 
-                <section class="live-search" aria-labelledby="liveSearchTitle">
-                    <div class="live-search-header">
-                        <div>
-                            <h3 id="liveSearchTitle">Explore live opportunities</h3>
-                            <p>Fresh Apify listings and direct company career sites, based on your search.</p>
-                        </div>
-                    </div>
-                    <form id="liveSearchForm" class="live-search-form">
-                        <input id="liveSearchKeyword" type="search" placeholder="Role or skill" aria-label="Role or skill" required>
-                        <input id="liveSearchLocation" type="search" placeholder="City or remote" aria-label="City or remote location">
-                        <button id="liveSearchButton" class="live-search-button" type="submit">
-                            <span class="button-label">Search jobs</span>
-                            <span id="liveSearchSpinner" class="spinner" aria-hidden="true"></span>
-                        </button>
-                    </form>
-                    <p id="liveSearchStatus" class="search-status" aria-live="polite">Search Apify live listings and browse company career pages.</p>
-                    <div class="search-tabs" role="tablist" aria-label="Opportunity source">
-                        <button class="search-tab" id="liveJobsTab" type="button" role="tab" aria-selected="true" aria-controls="liveJobsPanel">Live jobs <span id="liveJobsCount">0</span></button>
-                        <button class="search-tab" id="careersTab" type="button" role="tab" aria-selected="false" aria-controls="careersPanel">Company careers <span id="careersCount">0</span></button>
-                    </div>
-                    <div id="liveJobsPanel" role="tabpanel" aria-labelledby="liveJobsTab">
-                        <div id="liveJobsResults" class="live-results"><div class="live-empty">Search to see fresh job listings.</div></div>
-                    </div>
-                    <div id="careersPanel" role="tabpanel" aria-labelledby="careersTab" hidden>
-                        <div id="careerPagesResults" class="career-grid"><div class="live-empty">Search to browse company career sites.</div></div>
-                    </div>
-                </section>
+
             </div>
         </div>
     </div>
@@ -1051,125 +1036,6 @@
             const text = await response.text();
             if (!text) return {};
             try { return JSON.parse(text); } catch { return {}; }
-        }
-
-        function initializeLiveJobSearch() {
-            document.getElementById('liveSearchForm').addEventListener('submit', searchLiveOpportunities);
-            document.getElementById('liveJobsTab').addEventListener('click', () => setLiveSearchTab('jobs'));
-            document.getElementById('careersTab').addEventListener('click', () => setLiveSearchTab('careers'));
-        }
-
-        function setLiveSearchTab(tab) {
-            const showJobs = tab === 'jobs';
-            document.getElementById('liveJobsTab').setAttribute('aria-selected', String(showJobs));
-            document.getElementById('careersTab').setAttribute('aria-selected', String(!showJobs));
-            document.getElementById('liveJobsPanel').hidden = !showJobs;
-            document.getElementById('careersPanel').hidden = showJobs;
-        }
-
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, character => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            })[character]);
-        }
-
-        function safeExternalUrl(value) {
-            try {
-                const url = new URL(value);
-                return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : '';
-            } catch {
-                return '';
-            }
-        }
-
-        async function searchLiveOpportunities(event) {
-            event.preventDefault();
-            const keywordInput = document.getElementById('liveSearchKeyword');
-            const button = document.getElementById('liveSearchButton');
-            const spinner = document.getElementById('liveSearchSpinner');
-            const buttonLabel = button.querySelector('.button-label');
-            const status = document.getElementById('liveSearchStatus');
-            const keyword = keywordInput.value.trim();
-            if (!keyword) {
-                keywordInput.focus();
-                return;
-            }
-
-            const params = new URLSearchParams({
-                keyword,
-                location: document.getElementById('liveSearchLocation').value.trim() || 'Remote',
-                country: document.getElementById('prefCountry').value || 'IN',
-                pageSize: '25'
-            });
-            button.disabled = true;
-            spinner.classList.add('show');
-            buttonLabel.textContent = 'Searching';
-            status.className = 'search-status';
-            status.textContent = 'Searching live listings and loading official company career sites...';
-            document.getElementById('liveJobsResults').innerHTML = '<div class="search-loading"><span class="spinner show" aria-hidden="true"></span>Checking current listings...</div>';
-
-            try {
-                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`, { headers: authHeaders() });
-                if (handleAuthFailure(response)) return;
-                const data = await parseJsonSafe(response);
-                if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
-
-                renderLiveOpportunityResults(data);
-                const jobCount = data.totalScrapedJobs ?? data.TotalScrapedJobs ?? 0;
-                const careerCount = data.totalCareerPages ?? data.TotalCareerPages ?? 0;
-                status.textContent = `${jobCount} listing${jobCount === 1 ? '' : 's'} · ${careerCount} company career site${careerCount === 1 ? '' : 's'}`;
-                setLiveSearchTab(jobCount > 0 ? 'jobs' : 'careers');
-            } catch (error) {
-                status.className = 'search-status error';
-                status.textContent = error.message || 'Could not complete the live job search.';
-                document.getElementById('liveJobsResults').innerHTML = '<div class="live-empty">Live listings could not be loaded. Try again or browse company career sites.</div>';
-            } finally {
-                button.disabled = false;
-                spinner.classList.remove('show');
-                buttonLabel.textContent = 'Search jobs';
-            }
-        }
-
-        function renderLiveOpportunityResults(data) {
-            const jobs = data.scrapedJobs ?? data.ScrapedJobs ?? [];
-            const careers = data.careerPageCards ?? data.CareerPageCards ?? [];
-            document.getElementById('liveJobsCount').textContent = jobs.length;
-            document.getElementById('careersCount').textContent = careers.length;
-
-            document.getElementById('liveJobsResults').innerHTML = jobs.length ? jobs.map(job => {
-                const title = job.title ?? job.Title ?? 'Opportunity';
-                const company = job.companyName ?? job.CompanyName ?? 'Company';
-                const location = job.location ?? job.Location ?? 'Location not specified';
-                const source = job.source ?? job.Source ?? 'Job listing';
-                const description = job.description ?? job.Description ?? '';
-                const applyUrl = safeExternalUrl(job.applyUrl ?? job.ApplyUrl ?? '');
-                const applyAction = applyUrl
-                    ? `<a class="live-apply-link" href="${escapeHtml(applyUrl)}" target="_blank" rel="noopener noreferrer">View role ↗</a>`
-                    : '<span class="live-apply-link disabled">No direct apply link</span>';
-                return `<article class="live-result-card">
-                    <h4>${escapeHtml(title)}</h4>
-                    <div class="live-result-company">${escapeHtml(company)}</div>
-                    <div class="live-result-meta"><span>${escapeHtml(location)}</span><span>${escapeHtml(job.workMode ?? job.WorkMode ?? '')}</span></div>
-                    ${description ? `<p class="live-result-description">${escapeHtml(description)}</p>` : ''}
-                    <div class="live-result-footer"><span class="source-label">${escapeHtml(source)}</span>${applyAction}</div>
-                </article>`;
-            }).join('') : '<div class="live-empty">No live listings matched. Try a broader role or location.</div>';
-
-            document.getElementById('careerPagesResults').innerHTML = careers.length ? careers.map(company => {
-                const name = company.companyName ?? company.CompanyName ?? 'Company';
-                const url = safeExternalUrl(company.careersUrl ?? company.CareersUrl ?? '');
-                const logo = safeExternalUrl(company.logoUrl ?? company.LogoUrl ?? '');
-                const initial = escapeHtml(name.trim().slice(0, 1).toUpperCase());
-                const careerAction = url
-                    ? `<a class="career-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Explore careers ↗</a>`
-                    : '<span class="career-note">Career link unavailable</span>';
-                return `<article class="career-result-card">
-                    <div class="career-mark">${logo ? `<img src="${escapeHtml(logo)}" alt="" loading="lazy" width="22" height="22" onerror="this.remove()">` : initial}</div>
-                    <h4>${escapeHtml(name)}</h4>
-                    <div class="career-result-meta">${escapeHtml(company.industry ?? company.Industry ?? '')} · ${escapeHtml(company.headquarters ?? company.Headquarters ?? '')}</div>
-                    ${careerAction}
-                </article>`;
-            }).join('') : '<div class="live-empty">No company career pages are registered yet.</div>';
         }
 
         // ISO 3166-1 country codes + English short names (all recognized world countries).
@@ -1216,30 +1082,355 @@
             ["ZM", "Zambia"], ["ZW", "Zimbabwe"]
         ];
 
-        // States/provinces/regions keyed by country code. Entries are either "Name" strings or
-        // [code, name] pairs (when a widely recognized short code exists). Countries without an
-        // entry here simply leave the location fields as free-text inputs.
-        const STATES_BY_COUNTRY = {
-            US: [["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"], ["CT", "Connecticut"], ["DE", "Delaware"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"], ["ID", "Idaho"], ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"], ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"], ["MA", "Massachusetts"], ["MI", "Michigan"], ["MN", "Minnesota"], ["MS", "Mississippi"], ["MO", "Missouri"], ["MT", "Montana"], ["NE", "Nebraska"], ["NV", "Nevada"], ["NH", "New Hampshire"], ["NJ", "New Jersey"], ["NM", "New Mexico"], ["NY", "New York"], ["NC", "North Carolina"], ["ND", "North Dakota"], ["OH", "Ohio"], ["OK", "Oklahoma"], ["OR", "Oregon"], ["PA", "Pennsylvania"], ["RI", "Rhode Island"], ["SC", "South Carolina"], ["SD", "South Dakota"], ["TN", "Tennessee"], ["TX", "Texas"], ["UT", "Utah"], ["VT", "Vermont"], ["VA", "Virginia"], ["WA", "Washington"], ["WV", "West Virginia"], ["WI", "Wisconsin"], ["WY", "Wyoming"], ["DC", "District of Columbia"]],
-            CA: [["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"], ["NS", "Nova Scotia"], ["NT", "Northwest Territories"], ["NU", "Nunavut"], ["ON", "Ontario"], ["PE", "Prince Edward Island"], ["QC", "Quebec"], ["SK", "Saskatchewan"], ["YT", "Yukon"]],
-            IN: ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"],
-            AU: [["NSW", "New South Wales"], ["QLD", "Queensland"], ["SA", "South Australia"], ["TAS", "Tasmania"], ["VIC", "Victoria"], ["WA", "Western Australia"], ["ACT", "Australian Capital Territory"], ["NT", "Northern Territory"]],
-            GB: ["England", "Scotland", "Wales", "Northern Ireland"],
-            DE: ["Baden-Württemberg", "Bavaria", "Berlin", "Brandenburg", "Bremen", "Hamburg", "Hesse", "Lower Saxony", "Mecklenburg-Vorpommern", "North Rhine-Westphalia", "Rhineland-Palatinate", "Saarland", "Saxony", "Saxony-Anhalt", "Schleswig-Holstein", "Thuringia"],
-            FR: ["Auvergne-Rhône-Alpes", "Bourgogne-Franche-Comté", "Brittany", "Centre-Val de Loire", "Corsica", "Grand Est", "Hauts-de-France", "Île-de-France", "Normandy", "Nouvelle-Aquitaine", "Occitanie", "Pays de la Loire", "Provence-Alpes-Côte d'Azur"],
-            BR: [["AC", "Acre"], ["AL", "Alagoas"], ["AP", "Amapá"], ["AM", "Amazonas"], ["BA", "Bahia"], ["CE", "Ceará"], ["DF", "Distrito Federal"], ["ES", "Espírito Santo"], ["GO", "Goiás"], ["MA", "Maranhão"], ["MT", "Mato Grosso"], ["MS", "Mato Grosso do Sul"], ["MG", "Minas Gerais"], ["PA", "Pará"], ["PB", "Paraíba"], ["PR", "Paraná"], ["PE", "Pernambuco"], ["PI", "Piauí"], ["RJ", "Rio de Janeiro"], ["RN", "Rio Grande do Norte"], ["RS", "Rio Grande do Sul"], ["RO", "Rondônia"], ["RR", "Roraima"], ["SC", "Santa Catarina"], ["SP", "São Paulo"], ["SE", "Sergipe"], ["TO", "Tocantins"]],
-            MX: ["Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua", "Coahuila", "Colima", "Durango", "Guanajuato", "Guerrero", "Hidalgo", "Jalisco", "México State", "Mexico City", "Michoacán", "Morelos", "Nayarit", "Nuevo León", "Oaxaca", "Puebla", "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora", "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas"],
-            CN: ["Beijing", "Shanghai", "Tianjin", "Chongqing", "Guangdong", "Jiangsu", "Zhejiang", "Shandong", "Henan", "Sichuan", "Hubei", "Hunan", "Anhui", "Hebei", "Fujian", "Shaanxi", "Liaoning", "Jiangxi", "Yunnan", "Guangxi", "Shanxi", "Heilongjiang", "Guizhou", "Gansu", "Jilin", "Xinjiang", "Inner Mongolia", "Hainan", "Ningxia", "Qinghai", "Tibet", "Hong Kong", "Macau"],
-            NG: ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara", "Federal Capital Territory"],
-            ZA: ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "North West", "Northern Cape", "Western Cape"],
-            PK: ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Gilgit-Baltistan", "Azad Kashmir", "Islamabad Capital Territory"],
-            PH: ["Ilocos Region", "Cagayan Valley", "Central Luzon", "Calabarzon", "Mimaropa", "Bicol Region", "Western Visayas", "Central Visayas", "Eastern Visayas", "Zamboanga Peninsula", "Northern Mindanao", "Davao Region", "Soccsksargen", "Caraga", "Bangsamoro", "Cordillera Administrative Region", "National Capital Region"],
-            IT: ["Abruzzo", "Aosta Valley", "Apulia", "Basilicata", "Calabria", "Campania", "Emilia-Romagna", "Friuli-Venezia Giulia", "Lazio", "Liguria", "Lombardy", "Marche", "Molise", "Piedmont", "Sardinia", "Sicily", "Trentino-Alto Adige", "Tuscany", "Umbria", "Veneto"],
-            ES: ["Andalusia", "Aragon", "Asturias", "Balearic Islands", "Basque Country", "Canary Islands", "Cantabria", "Castile and León", "Castilla-La Mancha", "Catalonia", "Extremadura", "Galicia", "La Rioja", "Madrid", "Murcia", "Navarre", "Valencian Community", "Ceuta", "Melilla"],
-            JP: ["Hokkaido", "Aomori", "Iwate", "Miyagi", "Akita", "Yamagata", "Fukushima", "Ibaraki", "Tochigi", "Gunma", "Saitama", "Chiba", "Tokyo", "Kanagawa", "Niigata", "Toyama", "Ishikawa", "Fukui", "Yamanashi", "Nagano", "Gifu", "Shizuoka", "Aichi", "Mie", "Shiga", "Kyoto", "Osaka", "Hyogo", "Nara", "Wakayama", "Tottori", "Shimane", "Okayama", "Hiroshima", "Yamaguchi", "Tokushima", "Kagawa", "Ehime", "Kochi", "Fukuoka", "Saga", "Nagasaki", "Kumamoto", "Oita", "Miyazaki", "Kagoshima", "Okinawa"],
-            AE: ["Abu Dhabi", "Ajman", "Dubai", "Fujairah", "Ras Al Khaimah", "Sharjah", "Umm Al Quwain"],
-            NZ: ["Auckland", "Bay of Plenty", "Canterbury", "Gisborne", "Hawke's Bay", "Manawatu-Whanganui", "Marlborough", "Nelson", "Northland", "Otago", "Southland", "Taranaki", "Tasman", "Waikato", "Wellington", "West Coast"],
-            IE: ["Carlow", "Cavan", "Clare", "Cork", "Donegal", "Dublin", "Galway", "Kerry", "Kildare", "Kilkenny", "Laois", "Leitrim", "Limerick", "Longford", "Louth", "Mayo", "Meath", "Monaghan", "Offaly", "Roscommon", "Sligo", "Tipperary", "Waterford", "Westmeath", "Wexford", "Wicklow"]
+        const CITIES_BY_COUNTRY = {
+            "IN": [
+                "New Delhi",
+                "Delhi",
+                "Mumbai",
+                "Bengaluru",
+                "Kolkata",
+                "Chennai",
+                "Hyderabad",
+                "Pune",
+                "Ahmedabad",
+                "Gurugram",
+                "Noida",
+                "Kochi",
+                "Thiruvananthapuram",
+                "Jaipur",
+                "Lucknow",
+                "Patna",
+                "Bhubaneswar",
+                "Chandigarh",
+                "Bhopal",
+                "Indore",
+                "Gandhinagar",
+                "Surat",
+                "Vadodara",
+                "Nagpur",
+                "Nashik",
+                "Coimbatore",
+                "Madurai",
+                "Visakhapatnam",
+                "Vijayawada",
+                "Amaravati",
+                "Mysuru",
+                "Mangaluru",
+                "Guwahati",
+                "Dispur",
+                "Ranchi",
+                "Raipur",
+                "Dehradun",
+                "Shimla",
+                "Panaji",
+                "Gangtok",
+                "Shillong",
+                "Agartala",
+                "Aizawl",
+                "Imphal",
+                "Itanagar",
+                "Kohima",
+                "Srinagar",
+                "Jammu",
+                "Puducherry",
+                "Faridabad",
+                "Ghaziabad",
+                "Kanpur",
+                "Varanasi",
+                "Cuttack",
+                "Durgapur",
+                "Siliguri",
+                "Howrah",
+                "Jamshedpur",
+                "Thane",
+                "Navi Mumbai"
+            ],
+            "US": [
+                "Washington DC",
+                "New York",
+                "San Francisco",
+                "Seattle",
+                "Los Angeles",
+                "Austin",
+                "Dallas",
+                "Chicago",
+                "Boston",
+                "Atlanta",
+                "Denver",
+                "Miami",
+                "Houston",
+                "San Jose",
+                "Raleigh",
+                "Phoenix",
+                "San Diego",
+                "Philadelphia",
+                "Portland",
+                "Sacramento"
+            ],
+            "CA": [
+                "Ottawa",
+                "Toronto",
+                "Vancouver",
+                "Montreal",
+                "Calgary",
+                "Edmonton",
+                "Waterloo",
+                "Quebec City",
+                "Winnipeg",
+                "Halifax"
+            ],
+            "GB": [
+                "London",
+                "Manchester",
+                "Edinburgh",
+                "Birmingham",
+                "Glasgow",
+                "Cardiff",
+                "Belfast",
+                "Leeds",
+                "Bristol",
+                "Cambridge",
+                "Oxford"
+            ],
+            "AU": [
+                "Canberra",
+                "Sydney",
+                "Melbourne",
+                "Brisbane",
+                "Adelaide",
+                "Perth",
+                "Hobart",
+                "Darwin"
+            ],
+            "DE": [
+                "Berlin",
+                "Hamburg",
+                "Munich",
+                "Frankfurt",
+                "Cologne",
+                "Stuttgart",
+                "Dusseldorf"
+            ],
+            "FR": [
+                "Paris",
+                "Lyon",
+                "Marseille",
+                "Toulouse",
+                "Lille",
+                "Nice",
+                "Bordeaux"
+            ],
+            "BR": [
+                "Brasilia",
+                "Sao Paulo",
+                "Rio de Janeiro",
+                "Recife",
+                "Salvador",
+                "Curitiba"
+            ],
+            "MX": [
+                "Mexico City",
+                "Monterrey",
+                "Guadalajara",
+                "Puebla",
+                "Tijuana"
+            ],
+            "CN": [
+                "Beijing",
+                "Shanghai",
+                "Shenzhen",
+                "Guangzhou",
+                "Chengdu",
+                "Hangzhou"
+            ],
+            "NG": [
+                "Abuja",
+                "Lagos",
+                "Kano",
+                "Ibadan",
+                "Port Harcourt"
+            ],
+            "ZA": [
+                "Pretoria",
+                "Cape Town",
+                "Bloemfontein",
+                "Johannesburg",
+                "Durban"
+            ],
+            "PK": [
+                "Islamabad",
+                "Karachi",
+                "Lahore",
+                "Peshawar",
+                "Quetta",
+                "Rawalpindi"
+            ],
+            "PH": [
+                "Manila",
+                "Cebu City",
+                "Davao City",
+                "Quezon City",
+                "Makati"
+            ],
+            "IT": [
+                "Rome",
+                "Milan",
+                "Turin",
+                "Florence",
+                "Naples",
+                "Bologna"
+            ],
+            "ES": [
+                "Madrid",
+                "Barcelona",
+                "Valencia",
+                "Seville",
+                "Bilbao"
+            ],
+            "JP": [
+                "Tokyo",
+                "Osaka",
+                "Kyoto",
+                "Yokohama",
+                "Nagoya",
+                "Fukuoka"
+            ],
+            "AE": [
+                "Abu Dhabi",
+                "Dubai",
+                "Sharjah",
+                "Ajman"
+            ],
+            "NZ": [
+                "Wellington",
+                "Auckland",
+                "Christchurch",
+                "Hamilton"
+            ],
+            "IE": [
+                "Dublin",
+                "Cork",
+                "Galway",
+                "Limerick"
+            ],
+            "SG": [
+                "Singapore"
+            ],
+            "NL": [
+                "Amsterdam",
+                "Rotterdam",
+                "The Hague",
+                "Eindhoven",
+                "Utrecht"
+            ],
+            "BD": [
+                "Dhaka",
+                "Chattogram",
+                "Khulna",
+                "Sylhet"
+            ],
+            "LK": [
+                "Sri Jayawardenepura Kotte",
+                "Colombo",
+                "Kandy",
+                "Galle"
+            ],
+            "NP": [
+                "Kathmandu",
+                "Pokhara",
+                "Lalitpur"
+            ],
+            "SA": [
+                "Riyadh",
+                "Jeddah",
+                "Dammam",
+                "Mecca"
+            ],
+            "QA": [
+                "Doha",
+                "Al Rayyan"
+            ],
+            "MY": [
+                "Kuala Lumpur",
+                "George Town",
+                "Johor Bahru",
+                "Cyberjaya"
+            ],
+            "ID": [
+                "Jakarta",
+                "Bandung",
+                "Surabaya",
+                "Medan"
+            ],
+            "KR": [
+                "Seoul",
+                "Busan",
+                "Incheon",
+                "Daegu"
+            ],
+            "CH": [
+                "Bern",
+                "Zurich",
+                "Geneva",
+                "Basel",
+                "Lausanne"
+            ],
+            "SE": [
+                "Stockholm",
+                "Gothenburg",
+                "Malmo"
+            ],
+            "NO": [
+                "Oslo",
+                "Bergen",
+                "Trondheim"
+            ],
+            "DK": [
+                "Copenhagen",
+                "Aarhus",
+                "Odense"
+            ],
+            "FI": [
+                "Helsinki",
+                "Tampere",
+                "Espoo"
+            ],
+            "PL": [
+                "Warsaw",
+                "Krakow",
+                "Wroclaw",
+                "Gdansk"
+            ],
+            "PT": [
+                "Lisbon",
+                "Porto",
+                "Braga"
+            ],
+            "AT": [
+                "Vienna",
+                "Graz",
+                "Salzburg"
+            ],
+            "TH": [
+                "Bangkok",
+                "Chiang Mai",
+                "Phuket"
+            ],
+            "VN": [
+                "Hanoi",
+                "Ho Chi Minh City",
+                "Da Nang"
+            ],
+            "KE": [
+                "Nairobi",
+                "Mombasa",
+                "Kisumu"
+            ],
+            "AR": [
+                "Buenos Aires",
+                "Cordoba",
+                "Rosario"
+            ]
         };
 
         function populateCountryDropdown() {
@@ -1256,29 +1447,11 @@
             select.value = 'IN';
         }
 
-        function populateStatesDatalist(countryCode) {
-            const datalist = document.getElementById('countryStatesList');
-            datalist.innerHTML = '';
-            const states = STATES_BY_COUNTRY[countryCode];
-            if (!states) return; // No predefined states for this country; fields stay free-text.
-
-            [...states]
-                .sort((left, right) => {
-                    const leftName = Array.isArray(left) ? left[1] : left;
-                    const rightName = Array.isArray(right) ? right[1] : right;
-                    return leftName.localeCompare(rightName);
-                })
-                .forEach(entry => {
-                    const opt = document.createElement('option');
-                    if (Array.isArray(entry)) {
-                        const [code, name] = entry;
-                        opt.value = name;
-                        opt.label = `${code} - ${name}`;
-                    } else {
-                        opt.value = entry;
-                    }
-                    datalist.appendChild(opt);
-                });
+        function populateCities(countryCode) {
+            const cities = CITIES_BY_COUNTRY[countryCode] || [];
+            document.getElementById('cityOptions').replaceChildren(
+                ...[...cities].sort().map(city => new Option(city, city))
+            );
         }
 
         window.addEventListener('DOMContentLoaded', () => {
@@ -1296,9 +1469,11 @@
             document.getElementById('welcomeName').textContent = username;
 
             populateCountryDropdown();
-            populateStatesDatalist(document.getElementById('prefCountry').value);
+            populateCities(document.getElementById('prefCountry').value);
             document.getElementById('prefCountry').addEventListener('change', (e) => {
-                populateStatesDatalist(e.target.value);
+                populateCities(e.target.value);
+                for (const n of [1,2,3]) document.getElementById('prefLocation'+n).value = '';
+                handleJobPreferencesChange();
             });
 
             initDragAndDrop();
@@ -1313,6 +1488,9 @@
             const jobsTab = document.getElementById('liveJobsTab');
             const careersTab = document.getElementById('careersTab');
 
+            form.addEventListener('change', e => {
+                if (e.target.id !== 'prefCountry') handleJobPreferencesChange();
+            });
             form.addEventListener('submit', searchLiveOpportunities);
             jobsTab.addEventListener('click', () => setLiveSearchTab('jobs'));
             careersTab.addEventListener('click', () => setLiveSearchTab('careers'));
@@ -1343,8 +1521,8 @@
 
         async function searchLiveOpportunities(event) {
             event.preventDefault();
-            const keywordInput = document.getElementById('liveSearchKeyword');
-            const locationInput = document.getElementById('liveSearchLocation');
+            const keywordInput = document.getElementById('prefRoleAspiration');
+            const locationInput = document.getElementById('prefLocation1');
             const button = document.getElementById('liveSearchButton');
             const spinner = document.getElementById('liveSearchSpinner');
             const buttonLabel = button.querySelector('.button-label');
@@ -1490,8 +1668,8 @@
                 if (active) {
                     const activeId = active.resumeId ?? active.ResumeId;
                     const role = active.deducedRole ?? active.DeducedRole;
-                    if (role && !document.getElementById('liveSearchKeyword').value) {
-                        document.getElementById('liveSearchKeyword').value = role;
+                    if (role && !document.getElementById('prefRoleAspiration').value) {
+                        document.getElementById('prefRoleAspiration').value = role;
                     }
                     await loadResumeDetail(activeId);
                     await loadJobMatches();
