@@ -93,7 +93,7 @@ async function submitResume(file: File): Promise<void> {
         const formData = new FormData();
         formData.append('file', file);
 
-        const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? 'http://localhost:10000';
+        const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? (location.hostname === 'skillforge-frontend-vwom.onrender.com' ? 'https://skillforge-x8st.onrender.com' : location.origin);
         const response = await fetch(`${apiBaseUrl}/api/Candidate/resumes`, {
             method: 'POST',
             body: formData,

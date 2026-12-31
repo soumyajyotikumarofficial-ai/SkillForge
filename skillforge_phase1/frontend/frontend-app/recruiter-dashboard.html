@@ -182,7 +182,7 @@
         const BACKEND_PORTS = ['5123', '7123', '5000'];
 
         async function fetchWithFallback(endpoint, options, attempt = 0) {
-            const currentUrl = `http://localhost:${BACKEND_PORTS[attempt]}/api${endpoint}`;
+            const currentUrl = (location.hostname === 'skillforge-frontend-vwom.onrender.com' ? 'https://skillforge-x8st.onrender.com' : location.origin) + `/api${endpoint}`;
             try {
                 // Any HTTP response (even 4xx/5xx) means this port is reachable - let the caller handle status codes.
                 return await fetch(currentUrl, options);

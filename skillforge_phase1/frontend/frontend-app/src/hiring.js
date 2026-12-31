@@ -1,6 +1,6 @@
 import './hiring.css'
 
-const base = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '') + '/api/'
+const base = (import.meta.env.VITE_API_BASE_URL ?? (location.hostname === 'skillforge-frontend-vwom.onrender.com' ? 'https://skillforge-x8st.onrender.com' : location.origin)).replace(/\/$/, '') + '/api/'
 let demoMode=false
 const page = location.pathname.split('/').pop()
 const recruiter = page === 'recruiter-dashboard.html'

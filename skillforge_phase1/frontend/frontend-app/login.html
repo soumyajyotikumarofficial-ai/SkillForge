@@ -623,7 +623,7 @@
 
     <script>
         const BACKEND_PORTS = ['10000'];
-        let API_URL = 'http://localhost:10000';
+        let API_URL = (location.hostname === 'skillforge-frontend-vwom.onrender.com' ? 'https://skillforge-x8st.onrender.com' : location.origin);
 
         let selectedRole = null;
 
@@ -730,7 +730,7 @@
                 if (attempt + 1 < BACKEND_PORTS.length) {
                     return await fetchWithFallback(endpoint, options, attempt + 1);
                 }
-                throw new Error("The SkillForge backend is not responding on http://localhost:10000. Please start the API server.");
+                throw new Error("The SkillForge backend is not responding. Please start the API server.");
             }
         }
 

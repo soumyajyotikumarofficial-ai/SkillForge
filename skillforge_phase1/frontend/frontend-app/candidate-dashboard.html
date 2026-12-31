@@ -1018,7 +1018,7 @@
 
     <script>
         const BACKEND_PORTS = ['10000'];
-        const API_BASE_URL = 'http://localhost:10000';
+        const API_BASE_URL = (location.hostname === 'skillforge-frontend-vwom.onrender.com' ? 'https://skillforge-x8st.onrender.com' : location.origin);
         let selectedFile = null;
 
         async function fetchWithFallback(path, options = {}) {
@@ -1031,7 +1031,7 @@
                     lastError = err;
                 }
             }
-            throw lastError || new Error('The backend is not responding on http://localhost:10000.');
+            throw lastError || new Error('The backend is not responding.');
         }
 
         function authHeaders() {

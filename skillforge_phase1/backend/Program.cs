@@ -10,6 +10,28 @@ using SkillForge.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Neon supplies PostgreSQL URLs. Preserve explicit Npgsql settings for local and test runs.
+var configuredDb = builder.Configuration.GetConnectionString("DefaultConnection");
+var dbUrl = builder.Configuration["DATABASE_URL"] ?? configuredDb;
+if (Uri.TryCreate(dbUrl, UriKind.Absolute, out var uri) && uri.Scheme is "postgres" or "postgresql")
+{
+    var credentials = uri.UserInfo.Split(':', 2);
+    if (credentials.Length != 2 || uri.AbsolutePath.Length < 2 || string.IsNullOrEmpty(uri.Host))
+        throw new InvalidOperationException("Incomplete PostgreSQL URL.");
+    var dbOptions = new Npgsql.NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host, Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(credentials[0]),
+        Password = Uri.UnescapeDataString(credentials[1]),
+        SslMode = Npgsql.SslMode.VerifyFull
+    };
+    if (Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(uri.Query)["channel_binding"] == "require")
+        dbOptions["Channel Binding"] = "Require";
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = dbOptions.ConnectionString;
+}
+
+
 // Accept the root .env names used by run-backend.ps1 as well as ASP.NET nested keys.
 foreach (var (key, alias) in new (string, string)[] {
     ("Jwt:Key","JWT_KEY"), ("Gemini:ApiKey","GEMINI_API_KEY"), ("Gemini:Endpoint","GEMINI_ENDPOINT"),
@@ -150,6 +172,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowFrontend", policy =>
     {
         policy.WithOrigins(
+                "https://skillforge-frontend-vwom.onrender.com",
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
                 "http://localhost:5174",
@@ -233,5 +256,8 @@ using (var scope = app.Services.CreateScope())
         throw;
     }
 }
+
+app.MapGet("/api/health/ready", async (SkillForgeDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct) ? Results.Ok() : Results.StatusCode(503));
 
 app.Run();
