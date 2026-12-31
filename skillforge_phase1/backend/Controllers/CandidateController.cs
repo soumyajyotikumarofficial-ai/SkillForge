@@ -470,6 +470,9 @@ public class CandidateController : ControllerBase
 
         var parsed = TryDeserializeResumeAnalysis(resume.ParsedResumeJson);
 
+        static string ProfileValue(string? parsedValue, string saved) =>
+            string.IsNullOrWhiteSpace(parsedValue) ? saved : parsedValue;
+
         return Ok(new ResumeDetailDto
         {
             ResumeId = resume.CandidateResumeId,
@@ -479,12 +482,12 @@ public class CandidateController : ControllerBase
             Score = parsed?.Score ?? 0,
             Summary = parsed?.Summary ?? "",
             Skills = parsed?.Skills ?? new List<string>(),
-            Name = parsed?.Candidate?.Name ?? candidate.Name,
-            Email = parsed?.Candidate?.Email ?? candidate.Email,
-            Phone = parsed?.Candidate?.Phone ?? candidate.Phone,
-            Location = parsed?.Candidate?.Location ?? candidate.Location,
-            HighestQualification = parsed?.Candidate?.HighestQualification ?? candidate.HighestQualification,
-            YearsOfExperience = parsed?.Candidate?.YearsOfExperience ?? candidate.YearsOfExperience
+            Name = ProfileValue(parsed?.Candidate?.Name, candidate.Name),
+            Email = ProfileValue(parsed?.Candidate?.Email, candidate.Email),
+            Phone = ProfileValue(parsed?.Candidate?.Phone, candidate.Phone),
+            Location = ProfileValue(parsed?.Candidate?.Location, candidate.Location),
+            HighestQualification = ProfileValue(parsed?.Candidate?.HighestQualification, candidate.HighestQualification),
+            YearsOfExperience = ProfileValue(parsed?.Candidate?.YearsOfExperience, candidate.YearsOfExperience)
         });
     }
 

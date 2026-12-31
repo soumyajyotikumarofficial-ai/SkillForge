@@ -1109,7 +1109,8 @@
             document.getElementById('liveJobsResults').innerHTML = '<div class="search-loading"><span class="spinner show" aria-hidden="true"></span>Checking current listings...</div>';
 
             try {
-                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`);
+                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`, { headers: authHeaders() });
+                if (handleAuthFailure(response)) return;
                 const data = await parseJsonSafe(response);
                 if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
 
@@ -1368,7 +1369,8 @@
             document.getElementById('liveJobsResults').innerHTML = '<div class="search-loading"><span class="spinner show" aria-hidden="true"></span>Checking current listings...</div>';
 
             try {
-                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`);
+                const response = await fetchWithFallback(`/api/JobSearch/search?${params.toString()}`, { headers: authHeaders() });
+                if (handleAuthFailure(response)) return;
                 const data = await parseJsonSafe(response);
                 if (!response.ok) throw new Error(data.error || `Search failed (${response.status}).`);
 
@@ -1647,7 +1649,7 @@
             document.getElementById('scoreNumber').textContent = targetScore;
             document.getElementById('scoreRing').style.background = `conic-gradient(var(--success) 0% ${targetScore}%, #e2e8f0 ${targetScore}% 100%)`;
 
-            document.getElementById('candidateName').textContent = detail.name || 'Unknown Professional';
+            document.getElementById('candidateName').textContent = detail.name || detail.fileName || 'Resume';
             document.getElementById('candidateEmail').textContent = detail.email || 'N/A';
             document.getElementById('candidatePhone').textContent = detail.phone || 'N/A';
             document.getElementById('candidateLocation').textContent = detail.location || 'N/A';

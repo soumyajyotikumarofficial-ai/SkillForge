@@ -78,7 +78,7 @@ async function api(path,payload,method,download=false) {
     403:'Verify your identity and hiring authority in Account first.',
     404:'This item is no longer available.',
     409:'This record changed. Refresh and try again.',
-    503:'The mail or sign-in provider is unavailable.'
+    503:path.startsWith('account/send/') ? 'Email delivery is unavailable. Please try again later.' : 'The sign-in provider is unavailable.'
   }[res.status] || 'Request failed. Try again.'))
   return data
 }
@@ -134,7 +134,14 @@ async function account() {
   note(box,[a.candidateId && 'SF-C-'+String(a.candidateId).padStart(5,'0'),
     a.recruiterId && 'SF-R-'+String(a.recruiterId).padStart(5,'0'),
     a.emailVerified?'Personal email verified':'Personal email not verified'].filter(Boolean).join(' · '))
-  if(!a.emailVerified) {verification('personal','Verify personal email');return}
+  if(!a.emailVerified) {
+    if(!a.linked && /@gmail\.com$/i.test(a.email)) {
+      note(box,'Use the same Gmail address to verify your email and link Google sign-in.')
+      button(row(box),'Verify and link Google',()=>google(true))
+    }
+    verification('personal','Verify personal email')
+    return
+  }
   const actions=row(box)
   if(recruiter||a.recruiterId) {
     const role=recruiter?'Candidate':'Recruiter'

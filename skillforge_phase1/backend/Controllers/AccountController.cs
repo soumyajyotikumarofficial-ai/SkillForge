@@ -285,7 +285,10 @@ public class AccountController(SkillForgeDbContext db, IConfiguration config, IW
         {
             if (User.Identity?.IsAuthenticated != true || a != null) return Forbid();
             a = await Accounts.SingleAsync(x => x.Id == Id);
-            if (!a.EmailVerified || a.Email.ToLowerInvariant() != email || a.GoogleSubject != null) return Forbid();
+            if (a.Email.ToLowerInvariant() != email || a.GoogleSubject != null) return Forbid();
+            // Google is authoritative for Gmail. Other addresses still need separate verification.
+            if (!a.EmailVerified && !email.EndsWith("@gmail.com", StringComparison.Ordinal)) return Forbid();
+            a.EmailVerified = true;
             a.GoogleSubject = sub;
             await db.SaveChangesAsync();
             return Ok();
